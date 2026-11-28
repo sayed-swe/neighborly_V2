@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, startDB, stopDB, clearDB, createVerifiedUser } from './setup.js';
 import { User } from '../src/modules/users/user.model.js';
+import { Notification } from '../src/modules/notifications/notification.model.js';
 
 beforeAll(startDB);
 afterAll(stopDB);
@@ -116,6 +117,23 @@ describe('services', () => {
     const s = (await request(app).post('/api/services').set(auth(pro)).send({ name: 'Tutor', category: 'tutoring' })).body.service;
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(mod)).send({ verified: true })).status).toBe(403);
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(admin)).send({ verified: true })).body.verified).toBe(true);
+  });
+});
+
+describe('lost & found alerts', () => {
+  it('tells verified neighbours close by, not the poster or people far away', async () => {
+    const owner = await member('owner@example.com');
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    const res = await post(owner, { category: 'lost-found', title: 'Grey cat, blue collar', lost: { kind: 'lost', place: 'Road 5' } });
+    expect(res.status).toBe(201);
+    expect(res.body.notified).toBe(1);
+    const n = await Notification.find({ type: 'lost_found' }).lean();
+    expect(n.map((x) => String(x.user))).toEqual([near.user.id]);
+    expect(n[0]).toMatchObject({ message: 'Lost nearby: Grey cat, blue collar · Road 5', link: `/post/${res.body.post.id}` });
+    expect(far).toBeTruthy();
+    // other post types don't notify anyone
+    expect((await post(owner, { category: 'news', text: 'Road 5 repaved' })).body.notified).toBeUndefined();
   });
 });
 
