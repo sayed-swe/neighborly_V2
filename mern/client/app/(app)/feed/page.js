@@ -7,6 +7,8 @@ import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/categories';
 import { Alert, Avatar, Spinner } from '@/components/ui';
+import { isNetworkError, offlineFeed, saveOfflineFeed } from '@/lib/offline';
+import { timeAgo } from '@/lib/format';
 import PostCard from '@/components/feed/PostCard';
 import ComposerModal, { ComposerBar } from '@/components/feed/Composer';
 
@@ -33,6 +35,7 @@ function Feed() {
   const [next, setNext] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [savedAt, setSavedAt] = useState(null); // set when showing the offline copy
   const [composer, setComposer] = useState(() => {
     const c = params.get('compose');
     return c ? { category: CATEGORY_KEYS.includes(c) ? c : 'general' } : null;
@@ -47,11 +50,17 @@ function Feed() {
 
   useEffect(() => {
     const id = ++requestId.current;
-    setPosts(null); setError('');
+    const plain = !category && !mine && q.length < 2; // only the default view is saved for offline
+    setPosts(null); setError(''); setSavedAt(null);
     api.get('/posts', { params: query() })
-      .then(({ data }) => { if (id === requestId.current) { setPosts(data.posts); setNext(data.next); } })
-      .catch((err) => { if (id === requestId.current) { setError(parseError(err).message); setPosts([]); } });
-  }, [query]);
+      .then(({ data }) => { if (id === requestId.current) { setPosts(data.posts); setNext(data.next); if (plain) saveOfflineFeed(data.posts); } })
+      .catch((err) => {
+        if (id !== requestId.current) return;
+        const saved = isNetworkError(err) && offlineFeed();
+        if (saved) { setPosts(saved.posts); setNext(null); setSavedAt(saved.savedAt); return; }
+        setError(parseError(err).message); setPosts([]);
+      });
+  }, [query, category, mine, q]);
 
   useEffect(() => { api.get('/users/me/nearby-count').then(({ data }) => setNearby(data.count)).catch(() => {}); }, []);
 
@@ -129,6 +138,7 @@ function Feed() {
 
         {q.length >= 2 && <p className="small muted fb-result-note">Results for “{q}” · {activeLabel}</p>}
         {error && <Alert kind="error">{error}</Alert>}
+        {savedAt && <Alert kind="info">You’re offline. Showing posts saved {timeAgo(savedAt)}; reactions and comments will work again once you’re back online.</Alert>}
 
         {posts === null && <><PostSkeleton /><PostSkeleton /></>}
         {posts?.length === 0 && !error && (
