@@ -145,7 +145,7 @@ const bn = {
   Dark: 'ডার্ক',
   'System follows your device’s light or dark setting. Saved on this device only.': 'সিস্টেম মানে আপনার ডিভাইসের লাইট বা ডার্ক সেটিং অনুসরণ করবে। শুধু এই ডিভাইসে সংরক্ষিত থাকে।',
   Language: 'ভাষা',
-  'Menus, the feed and settings are translated; the rest of the app is still in English.': 'মেনু, ফিড ও সেটিংস অনুবাদ করা হয়েছে; অ্যাপের বাকি অংশ এখনো ইংরেজিতে।',
+  'Menus, sign-in, the feed and settings are translated; the rest of the app is still in English.': 'মেনু, সাইন-ইন, ফিড ও সেটিংস অনুবাদ করা হয়েছে; অ্যাপের বাকি অংশ এখনো ইংরেজিতে।',
   'Download your data': 'আপনার তথ্য ডাউনলোড করুন',
   'Download my data': 'আমার তথ্য ডাউনলোড করুন',
   'Your data is downloading': 'আপনার তথ্য ডাউনলোড হচ্ছে',

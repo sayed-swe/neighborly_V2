@@ -403,7 +403,7 @@ function AppearanceTab() {
     <div className="settings-section">
     <section className="card card-pad">
       <h3 className="card-title">{t('Language')}</h3>
-      <p className="small muted" style={{ marginBottom: 16 }}>{t('Menus, the feed and settings are translated; the rest of the app is still in English.')}</p>
+      <p className="small muted" style={{ marginBottom: 16 }}>{t('Menus, sign-in, the feed and settings are translated; the rest of the app is still in English.')}</p>
       <div className="seg" role="radiogroup" aria-label={t('Language')}>
         {LANGUAGES.map(([v, l]) => (
           <button key={v} type="button" role="radio" lang={v} aria-checked={lang === v} className={lang === v ? 'is-active' : ''} onClick={() => setLang(v)}>{l}</button>
