@@ -3,7 +3,8 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 import { User } from '../users/user.model.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer, CATEGORIES, REACTION_TYPES, REPORT_REASONS, LISTING_TYPES, CONDITIONS, LISTING_STATUS, LF_TYPES, RSVP_TYPES } from './models.js';
-import { notify, clip } from '../notifications/notify.js';
+import { notify, notifyMany, clip } from '../notifications/notify.js';
+import { pushTo } from '../push/push.js';
 import { authenticate, requireVerified, requirePermission } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { postLimiter, commentLimiter, reportLimiter } from '../../middleware/security.js';
@@ -213,9 +214,32 @@ postsRouter.post('/', postLimiter, validate({ body: createSchema }), async (req,
   if (body.category === 'help') body.help = { status: 'open', offers: 0 };
   const post = await Post.create({ ...body, author: req.user._id, location: approx, areaName });
   audit(req, 'post_created', { user: req.user._id, meta: { id: post._id.toString(), category: post.category } });
+  const notified = post.category === 'lost-found' ? await alertNeighboursLostFound(post, req.user._id) : undefined;
   const [out] = await presentPosts([{ ...post.toObject(), author: req.user }], req.user);
-  res.status(201).json({ post: out });
+  res.status(201).json({ post: out, ...(notified !== undefined && { notified }) });
 });
+
+const LOST_FOUND_KM = 2; // people living this close are told about a lost or found item
+const LOST_FOUND_MAX = 500;
+
+/**
+ * Lost & found: notify verified neighbours whose home is within 2 km of the post's area
+ * and inside their own chosen radius. Exact homes are only compared here, server-side.
+ */
+async function alertNeighboursLostFound(post, authorId) {
+  const here = post.location.coordinates;
+  const people = await User.find({
+    _id: { $ne: authorId }, status: 'active', emailVerified: true,
+    'location.home': { $geoWithin: { $centerSphere: [here, LOST_FOUND_KM / 6378.1] } },
+  }).select('+location.home location.radiusKm').limit(LOST_FOUND_MAX).lean();
+  const ids = people.filter((u) => distanceKm(u.location.home.coordinates, here) <= (u.location.radiusKm ?? LOST_FOUND_KM)).map((u) => u._id);
+  if (!ids.length) return 0;
+  const verb = post.lost.kind === 'found' ? 'Found nearby' : 'Lost nearby';
+  const message = `${verb}: ${clip(post.title, 80)}${post.lost.place ? ` · ${clip(post.lost.place, 60)}` : ''}`;
+  const to = await notifyMany(ids, { actor: authorId, type: 'lost_found', ref: post._id, link: `/post/${post._id}`, message });
+  await pushTo(to, { title: verb, body: message, link: `/post/${post._id}`, tag: `lost:${post._id}` });
+  return to.length;
+}
 
 async function assertImagesExist(list) {
   for (const url of list) {

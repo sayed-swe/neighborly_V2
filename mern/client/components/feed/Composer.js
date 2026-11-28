@@ -5,7 +5,7 @@ import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { prepareImage } from '@/lib/images';
 import { CATEGORIES, CATEGORY_KEYS, CONDITIONS, LISTING_KINDS } from '@/lib/categories';
-import { Alert, Avatar, Button, Spinner } from '@/components/ui';
+import { Alert, Avatar, Button, Spinner, useToast } from '@/components/ui';
 import Modal from '@/components/Modal';
 import { useT } from '@/lib/i18n';
 
@@ -34,6 +34,7 @@ export function ComposerBar({ onOpen }) {
 
 export default function ComposerModal({ preset = {}, onClose, onPosted }) {
   const { user } = useAuth();
+  const toast = useToast();
   const [category, setCategory] = useState(preset.category ?? 'general');
   const [text, setText] = useState('');
   const [price, setPrice] = useState('');
@@ -91,6 +92,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
       setFieldErrors({});
       const { data } = await api.post('/posts', body);
       onPosted(data.post);
+      if (data.notified) toast(`We let ${data.notified} neighbour${data.notified === 1 ? '' : 's'} nearby know`);
       onClose();
     } catch (err) {
       const e = parseError(err);
