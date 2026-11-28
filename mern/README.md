@@ -156,6 +156,10 @@ Deploy by hand from each folder with `npx vercel deploy --prod`, API first. For 
 
 Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` on the API (`npx web-push generate-vapid-keys` makes a pair). Members then turn push on per device under Settings → Notifications. Emergency alerts are pushed to everyone in range; comments, replies, RSVPs and reviews follow. Without keys, push is off and in-app notifications keep working.
 
+### Event reminders
+
+Everyone who RSVP'd "going" or "interested" gets a notification (and a push, if on) when an event starts within 24 hours, once per event. A local or Render server checks every hour by itself. On Vercel, `vercel.json` schedules `/api/jobs/event-reminders` daily at 12:00 UTC (18:00 in Dhaka); set `CRON_SECRET` on the API project so only Vercel Cron can call it. Without the secret the endpoint returns 404.
+
 ### Photo storage
 
 Photos are stripped of EXIF/GPS data and then saved by `server/src/modules/uploads/storage.js`:
