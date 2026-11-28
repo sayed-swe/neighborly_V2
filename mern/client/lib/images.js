@@ -21,3 +21,20 @@ export async function prepareImage(file) {
   if (['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024) return file;
   throw new Error('That image couldn’t be read. Try a JPEG or PNG under 5 MB.');
 }
+
+/** Profile photo: centre-cropped to a 400 px square JPEG (also drops EXIF/GPS). */
+export async function prepareAvatar(file) {
+  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw new Error('That image couldn’t be read. Try a JPEG or PNG under 5 MB.'); }
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(400, side);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+  if (!blob) throw new Error('That image couldn’t be read. Try a JPEG or PNG under 5 MB.');
+  return blob;
+}

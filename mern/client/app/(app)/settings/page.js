@@ -1,10 +1,10 @@
 'use client';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Download, Laptop, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
+import { Camera, Download, Laptop, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
 import { api, parseError, setAccessToken } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { applyFieldErrors } from '@/lib/useApplyFieldErrors';
@@ -13,6 +13,7 @@ import { ROLE_LABELS } from '@/lib/permissions';
 import { AUDIT_LABELS, describeDevice, timeAgo } from '@/lib/format';
 import { Alert, Avatar, Button, Field, PasswordField, Spinner, useToast } from '@/components/ui';
 import LocationPicker from '@/components/LocationPicker';
+import { prepareAvatar } from '@/lib/images';
 import { THEME_OPTIONS, getThemePref, setThemePref } from '@/lib/theme';
 
 const TABS = [
@@ -24,6 +25,49 @@ const TABS = [
 ];
 
 /* ---------------- Profile ---------------- */
+function AvatarControl() {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const fileRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append('image', await prepareAvatar(file), 'avatar.jpg');
+      const { data: up } = await api.post('/uploads', form);
+      const { data } = await api.put('/users/me/avatar', { url: up.url });
+      setUser(data.user);
+      toast('Profile photo updated');
+    } catch (err) {
+      toast(err.response ? parseError(err).message : err.message, 'error');
+    }
+    setBusy(false);
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      const { data } = await api.delete('/users/me/avatar');
+      setUser(data.user);
+      toast('Profile photo removed');
+    } catch (err) { toast(parseError(err).message, 'error'); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="avatar-actions">
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden onChange={pick} />
+      <Button type="button" className="btn btn-ghost btn-sm" loading={busy} onClick={() => fileRef.current?.click()}><Camera size={15} /> {user.avatarUrl ? 'Change photo' : 'Add photo'}</Button>
+      {user.avatarUrl && <button type="button" className="link small" onClick={remove} disabled={busy}>Remove</button>}
+    </div>
+  );
+}
+
 function ProfileTab() {
   const { user, setUser } = useAuth();
   const toast = useToast();
@@ -65,7 +109,7 @@ function ProfileTab() {
         <div>
           <strong>{user.name}</strong>
           <p className="small muted">{user.email} · <span className="badge badge-green">{ROLE_LABELS[user.role]}</span></p>
-          <p className="tiny muted" style={{ marginTop: 4 }}>Profile photos arrive with the next release.</p>
+          <AvatarControl />
         </div>
       </div>
       <Field label="Display name" autoComplete="name" error={errors.name?.message} {...register('name')} />

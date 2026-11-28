@@ -12,6 +12,7 @@ import { approximate, point } from '../../utils/geo.js';
 import { errors } from '../../utils/AppError.js';
 import { clearRefreshCookie } from '../auth/token.service.js';
 import { clean } from '../../utils/profanity.js';
+import { imageExists, isImageUrl } from '../uploads/storage.js';
 import { exportLimiter } from '../../middleware/security.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer } from '../posts/models.js';
 import { Service, Review, ServiceRequest } from '../services/models.js';
@@ -38,6 +39,20 @@ r.patch('/me', requirePermission('profile:update'), validate({ body: profileSche
   if (provider && req.user.role !== 'provider') throw errors.forbidden('Only service providers have a business profile');
   Object.assign(req.user, rest);
   if (provider) req.user.provider = provider;
+  await req.user.save();
+  res.json({ user: req.user.toJSON() });
+});
+
+// Profile photo: upload through /api/uploads first (metadata stripped), then point the profile at it
+r.put('/me/avatar', requirePermission('profile:update'), validate({ body: z.strictObject({ url: z.string().max(500).refine((u) => isImageUrl(u), 'Invalid image') }) }), async (req, res) => {
+  if (!(await imageExists(req.body.url))) throw errors.badRequest('That photo is no longer available. Upload it again.', 'BAD_IMAGE');
+  req.user.avatarUrl = req.body.url;
+  await req.user.save();
+  res.json({ user: req.user.toJSON() });
+});
+
+r.delete('/me/avatar', requirePermission('profile:update'), async (req, res) => {
+  req.user.avatarUrl = undefined;
   await req.user.save();
   res.json({ user: req.user.toJSON() });
 });
