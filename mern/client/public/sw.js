@@ -5,7 +5,7 @@
  * - API calls, auth and uploads are never cached, so private data never lands
  *   in the cache and nothing stale is shown as current.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC = `nb-static-${VERSION}`;
 const PAGES = `nb-pages-${VERSION}`;
 const PRECACHE = ['/offline.html', '/icon.svg', '/manifest.webmanifest'];
@@ -58,4 +58,30 @@ async function networkFirstPage(request) {
 // Signing out clears saved pages so the next person on this device can't see them.
 self.addEventListener('message', (event) => {
   if (event.data === 'clear-pages') event.waitUntil(caches.delete(PAGES));
+});
+
+/* ---------- Web Push ---------- */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch { data = { body: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'Neighborly', {
+    body: data.body || '',
+    icon: '/icon.svg',
+    badge: '/icon.svg',
+    tag: data.tag,
+    renotify: Boolean(data.tag),
+    data: { link: data.link || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = new URL(event.notification.data?.link || '/', self.location.origin);
+  if (link.origin !== self.location.origin) return; // only ever open our own pages
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (open) { await open.navigate(link.href).catch(() => {}); return open.focus(); }
+    return self.clients.openWindow(link.href);
+  })());
 });

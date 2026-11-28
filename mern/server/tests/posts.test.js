@@ -262,4 +262,17 @@ describe('image uploads', () => {
     expect(fake.status).toBe(400);
     expect((await request(app).post('/api/uploads').attach('image', png(), 'a.png')).status).toBe(401);
   });
+
+  it('sets and removes a profile photo, accepting only uploaded images', async () => {
+    const a = await member('a@example.com');
+    const up = await request(app).post('/api/uploads').set(auth(a)).attach('image', png(), 'me.png');
+    const set = await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: up.body.url });
+    expect(set.status).toBe(200);
+    expect(set.body.user.avatarUrl).toBe(up.body.url);
+    expect((await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: 'https://evil.example/x.png' })).status).toBe(422);
+    expect((await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: `/api/uploads/${'a'.repeat(32)}.png` })).status).toBe(400); // never uploaded
+    const del = await request(app).delete('/api/users/me/avatar').set(auth(a));
+    expect(del.status).toBe(200);
+    expect(del.body.user.avatarUrl).toBeUndefined();
+  });
 });

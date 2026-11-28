@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n';
 
 let cached; // provider list is static per server run
 const getProviders = () => (cached ??= fetch('/api/auth/providers').then((r) => r.json()).catch(() => ({ google: false })));
@@ -16,7 +17,8 @@ function GoogleG() {
 }
 
 /** Full-page navigation to the API, which redirects to Google's consent screen. */
-export default function GoogleButton({ label = 'Continue with Google', next }) {
+export default function GoogleButton({ label, next }) {
+  const t = useT();
   const [enabled, setEnabled] = useState(null);
   const [going, setGoing] = useState(false);
   useEffect(() => { getProviders().then((p) => setEnabled(Boolean(p.google))); }, []);
@@ -26,9 +28,9 @@ export default function GoogleButton({ label = 'Continue with Google', next }) {
   return (
     <>
       <a href={href} className="btn btn-lg btn-block btn-google" aria-disabled={enabled === null || going} onClick={() => setGoing(true)}>
-        <GoogleG /> {going ? 'Opening Google…' : label}
+        <GoogleG /> {going ? t('Opening Google…') : label ?? t('Continue with Google')}
       </a>
-      <div className="divider">or use your email</div>
+      <div className="divider">{t('or use your email')}</div>
     </>
   );
 }

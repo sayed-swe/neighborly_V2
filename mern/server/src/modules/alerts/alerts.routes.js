@@ -10,6 +10,7 @@ import { distanceKm } from '../../utils/geo.js';
 import { can } from '../../config/permissions.js';
 import { audit } from '../audit/audit.service.js';
 import { notifyMany } from '../notifications/notify.js';
+import { pushTo } from '../push/push.js';
 
 const { Schema } = mongoose;
 export const SEVERITIES = ['low', 'medium', 'high', 'critical'];
@@ -79,7 +80,9 @@ r.post('/', postLimiter, requirePermission('alert:broadcast'), validate({
     status: 'active', emailVerified: true,
     'location.home': { $geoWithin: { $centerSphere: [approx.coordinates, body.radiusKm / 6378.1] } },
   }).distinct('_id');
-  await notifyMany(recipients, { actor: req.user._id, type: 'alert', ref: alert._id, link: '/alerts', message: `⚠ ${body.title}` });
+  const notified = await notifyMany(recipients, { actor: req.user._id, type: 'alert', ref: alert._id, link: '/alerts', message: `⚠ ${body.title}` });
+  // Awaited (not fire-and-forget) so serverless hosting doesn't freeze before the pushes go out
+  await pushTo(notified ?? [], { title: `⚠ ${body.title}`, body: body.message.slice(0, 180), link: '/alerts', tag: `alert:${alert._id}`, urgent: true });
   alert.notified = recipients.filter((id) => !id.equals(req.user._id)).length;
   await alert.save();
   audit(req, 'alert_sent', { actor: req.user._id, meta: { id: alert._id.toString(), severity: alert.severity, notified: alert.notified } });

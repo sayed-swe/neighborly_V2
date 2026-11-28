@@ -45,6 +45,7 @@ const postSchema = new Schema(
       capacity: { type: Number, min: 1, max: 100000 },
       going: { type: Number, default: 0, min: 0 },
       interested: { type: Number, default: 0, min: 0 },
+      remindedAt: Date, // set once the day-before reminder has gone out
     },
     help: {
       status: { type: String, enum: ['open', 'resolved'] },

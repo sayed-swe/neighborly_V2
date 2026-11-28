@@ -72,7 +72,7 @@ function Checklist() {
         <h2 id="setup-h" className="card-title">Get set up</h2>
         <span className="tiny muted">{done} of {items.length}</span>
       </div>
-      <div className="progress" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={items.length}><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
+      <div className="progress" role="progressbar" aria-label="Setup progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={items.length}><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
       <ul className="checklist">
         {items.map((i) => (
           <li key={i.label} className={i.done ? 'is-done' : ''}>

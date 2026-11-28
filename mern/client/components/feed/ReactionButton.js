@@ -2,12 +2,14 @@
 import { useRef, useState } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import { REACTIONS, REACTION_BY_TYPE } from '@/lib/reactions';
+import { useT } from '@/lib/i18n';
 
 /**
  * Like button with a reaction picker. Click toggles Like; hover (desktop), long-press (touch)
  * or keyboard focus reveals the other reactions.
  */
 export default function ReactionButton({ value, onChange }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const timer = useRef();
   const pressed = useRef(false);
@@ -21,9 +23,9 @@ export default function ReactionButton({ value, onChange }) {
     <div className="react" onMouseEnter={() => show(450)} onMouseLeave={() => hide()}
       onFocus={() => show(0)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hide(0); }}>
       {open && (
-        <div className="react-picker" role="group" aria-label="Choose a reaction">
+        <div className="react-picker" role="group" aria-label={t('Choose a reaction')}>
           {REACTIONS.map((r) => (
-            <button key={r.type} type="button" className="react-pick" onClick={() => choose(r.type)} aria-label={r.label} title={r.label}>
+            <button key={r.type} type="button" className="react-pick" onClick={() => choose(r.type)} aria-label={t(r.label)} title={t(r.label)}>
               <span aria-hidden="true">{r.emoji}</span>
             </button>
           ))}
@@ -36,7 +38,7 @@ export default function ReactionButton({ value, onChange }) {
         onTouchEnd={() => clearTimeout(timer.current)}
         onContextMenu={(e) => e.preventDefault()}>
         {current ? <span className="act-emoji" aria-hidden="true">{current.emoji}</span> : <ThumbsUp size={19} />}
-        {current ? current.label : 'Like'}
+        {t(current ? current.label : 'Like')}
       </button>
     </div>
   );

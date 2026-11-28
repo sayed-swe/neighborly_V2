@@ -1,9 +1,9 @@
 export const REACTIONS = [
-  { type: 'like', emoji: '👍', label: 'Like', color: 'var(--green)' },
-  { type: 'love', emoji: '❤️', label: 'Love', color: '#d1344a' },
-  { type: 'haha', emoji: '😂', label: 'Haha', color: '#b07a16' },
-  { type: 'wow', emoji: '😮', label: 'Wow', color: '#b07a16' },
-  { type: 'sad', emoji: '😢', label: 'Sad', color: '#b07a16' },
+  { type: 'like', emoji: '👍', label: 'Like', color: 'var(--react-green)' },
+  { type: 'love', emoji: '❤️', label: 'Love', color: 'var(--react-red)' },
+  { type: 'haha', emoji: '😂', label: 'Haha', color: 'var(--react-amber)' },
+  { type: 'wow', emoji: '😮', label: 'Wow', color: 'var(--react-amber)' },
+  { type: 'sad', emoji: '😢', label: 'Sad', color: 'var(--react-amber)' },
 ];
 export const REACTION_BY_TYPE = Object.fromEntries(REACTIONS.map((r) => [r.type, r]));
 

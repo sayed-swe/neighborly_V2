@@ -7,6 +7,7 @@ import { prepareImage } from '@/lib/images';
 import { CATEGORIES, CATEGORY_KEYS, CONDITIONS, LISTING_KINDS } from '@/lib/categories';
 import { Alert, Avatar, Button, Spinner } from '@/components/ui';
 import Modal from '@/components/Modal';
+import { useT } from '@/lib/i18n';
 
 const HelpIcon = CATEGORIES.help.icon;
 const SaleIcon = CATEGORIES.sale.icon;
@@ -14,17 +15,18 @@ const SaleIcon = CATEGORIES.sale.icon;
 /** The “What’s on your mind?” bar on the feed. */
 export function ComposerBar({ onOpen }) {
   const { user } = useAuth();
+  const t = useT();
   const first = user.name.split(' ')[0];
   return (
-    <section className="composer-bar card" aria-label="Create a post">
+    <section className="composer-bar card" aria-label={t('Create a post')}>
       <div className="composer-top">
         <Avatar user={user} size={42} />
-        <button className="composer-fake" onClick={() => onOpen()}>What’s on your mind, {first}?</button>
+        <button className="composer-fake" onClick={() => onOpen()}>{t('What’s on your mind, {name}?', { name: first })}</button>
       </div>
       <div className="composer-shortcuts">
-        <button onClick={() => onOpen({ photos: true })}><ImagePlus size={19} style={{ color: '#3b8f5e' }} /> Photo</button>
-        <button onClick={() => onOpen({ category: 'help' })}><HelpIcon size={19} style={{ color: 'var(--brick)' }} /> Ask for help</button>
-        <button onClick={() => onOpen({ category: 'sale' })}><SaleIcon size={19} style={{ color: 'var(--plum)' }} /> Sell something</button>
+        <button onClick={() => onOpen({ photos: true })}><ImagePlus size={19} style={{ color: '#3b8f5e' }} /> {t('Photo')}</button>
+        <button onClick={() => onOpen({ category: 'help' })}><HelpIcon size={19} style={{ color: 'var(--brick)' }} /> {t('Ask for help')}</button>
+        <button onClick={() => onOpen({ category: 'sale' })}><SaleIcon size={19} style={{ color: 'var(--plum)' }} /> {t('Sell something')}</button>
       </div>
     </section>
   );
