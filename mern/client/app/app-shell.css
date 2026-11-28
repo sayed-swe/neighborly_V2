@@ -143,7 +143,7 @@ form.settings-section { background: var(--surface); border: 1px solid var(--line
 .settings-fieldset { border: 0; border-top: 1px solid var(--line); padding: 20px 0 0; margin: 24px 0 0; }
 .settings-fieldset legend { font-weight: 700; padding-right: 10px; }
 .profile-head { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; }
-.avatar-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.avatar-actions { display: flex; gap: 12px; align-items: center; margin: 8px 0 0 -14px; }
 .session-list, .activity { list-style: none; padding: 0; margin: 0; display: grid; }
 .session-list li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .session-list li:first-child { border-top: 0; padding-top: 0; }
