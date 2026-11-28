@@ -146,6 +146,12 @@
 .bubble { max-width: 72%; width: fit-content; padding: 8px 14px; border-radius: 18px; background: var(--paper-2); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.mine { margin-left: auto; background: var(--green); color: #fff; }
 .bubble-receipt { text-align: right; margin: 2px 4px 0 0; }
+.typing { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.typing-dots { display: inline-flex; gap: 3px; padding: 8px 10px; border-radius: 14px; background: var(--paper-2); }
+.typing-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing-dot 1.2s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { animation-delay: .15s; }
+.typing-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .thread-compose { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: flex-end; }
 .thread-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 11px 16px; border: 1px solid var(--line-strong); border-radius: 22px; background: var(--paper); font-size: 15px; outline: none; }
 .thread-compose textarea:focus { border-color: var(--green); box-shadow: var(--ring); }

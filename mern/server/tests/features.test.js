@@ -150,6 +150,19 @@ describe('messages', () => {
     // b's own view reports a's reading, not b's
     expect((await request(app).get(`/api/conversations/${c.id}/messages`).set(auth(b))).body.seenAt).toBeNull();
   });
+
+  it('shows the other member as typing until they send', async () => {
+    const a = await member('a@example.com');
+    const b = await member('b@example.com');
+    const c = (await request(app).post('/api/conversations').set(auth(a)).send({ userId: b.user.id })).body;
+    const view = async (u) => (await request(app).get(`/api/conversations/${c.id}/messages`).set(auth(u))).body.typing;
+    expect(await view(b)).toBe(false);
+    await request(app).post(`/api/conversations/${c.id}/typing`).set(auth(a)).expect(204);
+    expect(await view(b)).toBe(true);
+    expect(await view(a)).toBe(false); // you don't see yourself typing
+    await request(app).post(`/api/conversations/${c.id}/messages`).set(auth(a)).send({ body: 'Hi!' }).expect(201);
+    expect(await view(b)).toBe(false);
+  });
 });
 
 describe('emergency alerts & notifications', () => {

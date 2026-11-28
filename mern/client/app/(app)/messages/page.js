@@ -19,6 +19,16 @@ function Thread({ id, onSent }) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const endRef = useRef(null);
   const lastCursor = useRef(null);
+  const lastPing = useRef(0);
+
+  // Tell the other person we're typing, at most every 3 s
+  function onType(v) {
+    setText(v);
+    if (v.trim() && Date.now() - lastPing.current > 3000) {
+      lastPing.current = Date.now();
+      api.post(`/conversations/${id}/typing`).catch(() => {});
+    }
+  }
 
   const markRead = useCallback(() => api.post(`/conversations/${id}/read`).then(refresh).catch(() => {}), [id, refresh]);
 
@@ -35,7 +45,7 @@ function Thread({ id, onSent }) {
       if (document.visibilityState !== 'visible' || !lastCursor.current) return;
       try {
         const { data: d } = await api.get(`/conversations/${id}/messages`, { params: { after: lastCursor.current } });
-        if (alive) setData((cur) => (cur && cur.seenAt !== d.seenAt ? { ...cur, seenAt: d.seenAt } : cur));
+        if (alive) setData((cur) => (cur && (cur.seenAt !== d.seenAt || cur.typing !== d.typing) ? { ...cur, seenAt: d.seenAt, typing: d.typing } : cur));
         if (alive && d.messages.length) {
           setData((cur) => ({ ...cur, messages: [...cur.messages, ...d.messages.filter((m) => !cur.messages.some((x) => x.id === m.id))] }));
           lastCursor.current = d.messages.at(-1).cursor;
@@ -63,7 +73,7 @@ function Thread({ id, onSent }) {
     try {
       const { data: d } = await api.post(`/conversations/${id}/messages`, { body });
       setData((cur) => ({ ...cur, messages: [...cur.messages, d.message] }));
-      lastCursor.current = d.message.cursor; setText(''); onSent?.();
+      lastCursor.current = d.message.cursor; setText(''); lastPing.current = 0; onSent?.();
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
     } catch (e) { const err = parseError(e); toast(err.fields?.body ?? err.message, 'error'); }
     setSending(false);
@@ -94,11 +104,12 @@ function Thread({ id, onSent }) {
             </div>
           );
         })}
+        {data.typing && <p className="typing tiny muted"><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span> {data.with.name.split(' ')[0]} is typing…</p>}
         <div ref={endRef} />
       </div>
       <div className="thread-compose">
         <label htmlFor="msg" className="sr-only">Message</label>
-        <textarea id="msg" rows={1} maxLength={2000} value={text} placeholder="Write a message…" onChange={(e) => setText(e.target.value)}
+        <textarea id="msg" rows={1} maxLength={2000} value={text} placeholder="Write a message…" onChange={(e) => onType(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="btn btn-primary" onClick={send} disabled={!text.trim() || sending} aria-label="Send"><Send size={17} /></button>
       </div>
