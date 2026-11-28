@@ -1,10 +1,17 @@
-export function timeAgo(date) {
+const BN_UNITS = { minute: 'মিনিট', hour: 'ঘণ্টা', day: 'দিন', week: 'সপ্তাহ', month: 'মাস', year: 'বছর' };
+const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+
+/** "5 minutes ago" (or "৫ মিনিট আগে" when lang is 'bn'). */
+export function timeAgo(date, lang = 'en') {
   const s = Math.round((Date.now() - new Date(date).getTime()) / 1000);
-  if (s < 60) return 'just now';
+  if (s < 60) return lang === 'bn' ? 'এইমাত্র' : 'just now';
   const units = [[60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month'], [Infinity, 'year']];
   let v = s / 60;
   for (const [step, unit] of units) {
-    if (v < step) { const n = Math.floor(v); return `${n} ${unit}${n === 1 ? '' : 's'} ago`; }
+    if (v < step) {
+      const n = Math.floor(v);
+      return lang === 'bn' ? `${bnNum(n)} ${BN_UNITS[unit]} আগে` : `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+    }
     v /= step;
   }
   return '';

@@ -14,25 +14,27 @@ import ReactionButton from './ReactionButton';
 import Comments from './Comments';
 import ReportModal from './ReportModal';
 import ItemDetails from './ItemDetails';
+import { bnDigits, useLang } from '@/lib/i18n';
 
 const ROLE_TAG = { provider: 'Service provider', moderator: 'Moderator', admin: 'Admin' };
 
 function Byline({ post, link = true }) {
   const cat = CATEGORIES[post.category];
   const a = post.author;
-  const dist = post.distanceKm == null ? null : post.distanceKm < 0.1 ? 'Nearby' : `${post.distanceKm} km away`;
+  const { t, lang } = useLang();
+  const dist = post.distanceKm == null ? null : post.distanceKm < 0.1 ? t('Nearby') : t('{n} km away', { n: post.distanceKm });
   return (
     <div className="post-head-main">
       <div className="post-name">
         {a.id ? <Link href={`/u/${a.id}`} className="post-author">{a.name}</Link> : <strong>{a.name}</strong>}
-        {a.role !== 'resident' && <span className="role-tag" title={ROLE_TAG[a.role]}><BadgeCheck size={14} /> {a.business ?? ROLE_TAG[a.role]}</span>}
+        {a.role !== 'resident' && <span className="role-tag" title={t(ROLE_TAG[a.role])}><BadgeCheck size={14} /> {a.business ?? t(ROLE_TAG[a.role])}</span>}
       </div>
       <div className="post-meta tiny muted">
-        {link ? <Link href={`/post/${post.id}`} title={new Date(post.createdAt).toLocaleString()}>{timeAgo(post.createdAt)}</Link> : <span>{timeAgo(post.createdAt)}</span>}
-        {post.editedAt && <span> · Edited</span>}
+        {link ? <Link href={`/post/${post.id}`} title={new Date(post.createdAt).toLocaleString()}>{timeAgo(post.createdAt, lang)}</Link> : <span>{timeAgo(post.createdAt, lang)}</span>}
+        {post.editedAt && <span> · {t('Edited')}</span>}
         {post.areaName && <span> · {post.areaName}</span>}
         {dist && <span> · {dist}</span>}
-        {cat && post.category !== 'general' && <span className={`badge ${cat.badge}`}>{cat.short}</span>}
+        {cat && post.category !== 'general' && <span className={`badge ${cat.badge}`}>{t(cat.short)}</span>}
       </div>
     </div>
   );
@@ -40,11 +42,12 @@ function Byline({ post, link = true }) {
 
 function PostBody({ post, expandable = true }) {
   const [open, setOpen] = useState(false);
+  const t = useLang().t;
   const long = expandable && (post.text.length > 320 || post.text.split('\n').length > 6);
   return (
     <>
       {post.text && <p className={`post-text ${long && !open ? 'is-clamped' : ''}`}>{post.text}</p>}
-      {long && <button className="link small" onClick={() => setOpen(!open)}>{open ? 'See less' : 'See more'}</button>}
+      {long && <button className="link small" onClick={() => setOpen(!open)}>{t(open ? 'See less' : 'See more')}</button>}
       {post.category === 'sale' && !post.listing && post.price != null && <div className="post-price">{formatPrice(post.price)}</div>}
       <ImageGrid images={post.images} />
     </>
@@ -68,6 +71,7 @@ function SharedEmbed({ shared }) {
 
 function ShareMenu({ post, onShared }) {
   const toast = useToast();
+  const t = useLang().t;
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
@@ -101,11 +105,11 @@ function ShareMenu({ post, onShared }) {
 
   return (
     <div className="share" ref={ref}>
-      <button type="button" className="act" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={19} /> Share</button>
+      <button type="button" className="act" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={19} /> {t('Share')}</button>
       {open && (
         <div className="menu card" role="menu">
-          <button role="menuitem" disabled={busy} onClick={() => share('')}><Repeat2 size={18} /><span><strong>Share now</strong><small>Post it to your feed</small></span></button>
-          <button role="menuitem" onClick={() => { setOpen(false); setWriting(true); }}><Pencil size={18} /><span><strong>Share with a message…</strong><small>Add your own words</small></span></button>
+          <button role="menuitem" disabled={busy} onClick={() => share('')}><Repeat2 size={18} /><span><strong>{t('Share now')}</strong><small>{t('Post it to your feed')}</small></span></button>
+          <button role="menuitem" onClick={() => { setOpen(false); setWriting(true); }}><Pencil size={18} /><span><strong>{t('Share with a message…')}</strong><small>{t('Add your own words')}</small></span></button>
           <button role="menuitem" onClick={copy}><Link2 size={18} /><span><strong>Copy link</strong><small>Send it anywhere</small></span></button>
         </div>
       )}
@@ -125,6 +129,7 @@ function ShareMenu({ post, onShared }) {
 
 export default function PostCard({ initial, onDeleted, onShared, startOpen = false, expandText = true }) {
   const { user } = useAuth();
+  const { t, lang } = useLang();
   const toast = useToast();
   const [post, setPost] = useState(initial);
   const [showComments, setShowComments] = useState(startOpen);
@@ -216,11 +221,11 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
       {(post.reactionTotal > 0 || post.commentCount > 0 || post.shareCount > 0) && (
         <div className="post-stats tiny">
           <span className="post-stats-react">
-            {post.reactionTotal > 0 && <><span className="emoji-stack" aria-hidden="true">{tops.map((r) => <span key={r.type}>{r.emoji}</span>)}</span>{post.reactionTotal}</>}
+            {post.reactionTotal > 0 && <><span className="emoji-stack" aria-hidden="true">{tops.map((r) => <span key={r.type}>{r.emoji}</span>)}</span>{lang === 'bn' ? bnDigits(post.reactionTotal) : post.reactionTotal}</>}
           </span>
           <span className="post-stats-right">
-            {post.commentCount > 0 && <button className="link-plain" onClick={() => setShowComments(true)}>{post.commentCount} comment{post.commentCount === 1 ? '' : 's'}</button>}
-            {post.shareCount > 0 && <span>{post.shareCount} share{post.shareCount === 1 ? '' : 's'}</span>}
+            {post.commentCount > 0 && <button className="link-plain" onClick={() => setShowComments(true)}>{t(post.commentCount === 1 ? '{n} comment' : '{n} comments', { n: post.commentCount })}</button>}
+            {post.shareCount > 0 && <span>{t(post.shareCount === 1 ? '{n} share' : '{n} shares', { n: post.shareCount })}</span>}
           </span>
         </div>
       )}
@@ -228,7 +233,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
       {!hidden && (
         <div className="post-actions">
           <ReactionButton value={post.myReaction} onChange={react} />
-          <button type="button" className="act" onClick={() => setShowComments((v) => !v)} aria-expanded={showComments}><MessageCircle size={19} /> Comment</button>
+          <button type="button" className="act" onClick={() => setShowComments((v) => !v)} aria-expanded={showComments}><MessageCircle size={19} /> {t('Comment')}</button>
           <ShareMenu post={post} onShared={(data) => { setPost((p) => ({ ...p, shareCount: data.shareCount })); onShared?.(data.post); }} />
         </div>
       )}

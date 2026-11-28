@@ -35,8 +35,8 @@
   --danger-100: #fbe4e1;
   --ok: #2d7a4f;
 
-  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
-  --font-body: var(--font-instrument), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font-fraunces), var(--font-bangla), Georgia, 'Times New Roman', serif;
+  --font-body: var(--font-instrument), var(--font-bangla), system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --r-sm: 8px;
   --r: 12px;
