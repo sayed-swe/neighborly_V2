@@ -73,7 +73,7 @@ export function Alert({ kind = 'info', title, children, actions }) {
   );
 }
 
-const AVATAR_COLORS = ['#1f4d3a', '#c8553a', '#4f7fb8', '#7a4f86', '#b07a16', '#2d6a50'];
+const AVATAR_COLORS = ['#1f4d3a', '#b44a30', '#3f6c9e', '#7a4f86', '#8a5d0c', '#2d6a50']; // all ≥ 4.5:1 with white initials
 export function Avatar({ user, size = 40 }) {
   const seed = [...(user?.id ?? user?.email ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0);
   if (user?.avatarUrl) {

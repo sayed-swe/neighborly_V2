@@ -32,7 +32,7 @@ function AlertBanner() {
   if (!alerts.length || pathname === '/alerts' || pathname === '/messages') return null; // messages needs the full height
   const a = alerts[0];
   return (
-    <Link href="/alerts" className={`alert-banner sev-${a.severity}`} role="alert">
+    <Link href="/alerts" className={`alert-banner sev-${a.severity}`}>
       <Siren size={20} />
       <span><strong>{t('{level} alert: {title}', { level: t(SEVERITY[a.severity]?.[1] ?? ''), title: a.title })}</strong><span className="small"> · {a.place || a.areaName}{alerts.length > 1 ? ` · ${t('+{n} more', { n: alerts.length - 1 })}` : ''}</span></span>
       <span className="alert-banner-cta">{t('Details')}</span>

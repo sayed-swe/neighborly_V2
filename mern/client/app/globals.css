@@ -21,7 +21,7 @@
   --green-200: #c5dccd;
   --green-100: #e2eee5;
 
-  --brick: #c8553a;
+  --brick: #b44a30; /* white text on it: 5.3:1 */
   --brick-700: #a8432c;
   --brick-100: #f8e3da;
 
@@ -34,6 +34,11 @@
   --danger: #b4382e;
   --danger-100: #fbe4e1;
   --ok: #2d7a4f;
+
+  /* Reaction label colours (text on cards) */
+  --react-green: var(--green);
+  --react-red: #c42d43;
+  --react-amber: #8a5d0c;
 
   --font-display: var(--font-fraunces), var(--font-bangla), Georgia, 'Times New Roman', serif;
   --font-body: var(--font-instrument), var(--font-bangla), system-ui, -apple-system, 'Segoe UI', sans-serif;
