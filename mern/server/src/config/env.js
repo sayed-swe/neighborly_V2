@@ -38,6 +38,10 @@ const schema = z.object({
   CLOUDINARY_FOLDER: z.string().regex(/^[a-z0-9_-]+$/i).default('neighborly'),
   // Reject passwords found in public data breaches (haveibeenpwned.com). On by default outside tests.
   PWNED_PASSWORD_CHECK: bool.optional(),
+  // Web Push (VAPID). Generate with: npx web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:admin@neighborly.local'),
 });
 
 // Treat empty values in .env (e.g. `SMTP_HOST=`) as unset
@@ -57,6 +61,7 @@ env.smtpEnabled = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
 env.MAIL_FROM ??= env.SMTP_USER ? `Neighborly <${env.SMTP_USER}>` : 'Neighborly <no-reply@neighborly.local>';
 env.googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 env.cloudinaryEnabled = Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
+env.pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 env.pwnedCheck = env.PWNED_PASSWORD_CHECK ?? !env.isTest;
 env.allowedOrigins = [env.CLIENT_URL, ...env.EXTRA_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)];
 

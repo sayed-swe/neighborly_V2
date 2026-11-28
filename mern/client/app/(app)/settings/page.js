@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Camera, Download, Laptop, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
+import { Bell, Camera, Download, Laptop, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
 import { api, parseError, setAccessToken } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { applyFieldErrors } from '@/lib/useApplyFieldErrors';
@@ -14,12 +14,14 @@ import { AUDIT_LABELS, describeDevice, timeAgo } from '@/lib/format';
 import { Alert, Avatar, Button, Field, PasswordField, Spinner, useToast } from '@/components/ui';
 import LocationPicker from '@/components/LocationPicker';
 import { prepareAvatar } from '@/lib/images';
+import { disablePush, enablePush, pushState } from '@/lib/push';
 import { THEME_OPTIONS, getThemePref, setThemePref } from '@/lib/theme';
 
 const TABS = [
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'location', label: 'Home area', icon: MapPin },
   { id: 'security', label: 'Security', icon: Shield },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'account', label: 'Account', icon: Trash2 },
 ];
@@ -333,6 +335,50 @@ function AccountTab() {
   );
 }
 
+/* ---------------- Notifications ---------------- */
+const PUSH_TEXT = {
+  unsupported: 'This browser can’t receive push notifications. On iPhone, add Neighborly to your Home Screen first.',
+  unavailable: 'Push notifications aren’t switched on for this server yet. You’ll still see everything under the bell.',
+  denied: 'Notifications are blocked for this site. Allow them in your browser’s site settings, then come back.',
+  on: 'On for this device. You’ll get emergency alerts in your area, plus comments, replies, RSVPs and reviews.',
+  off: 'Get emergency alerts in your area, replies and reviews on this device, even when Neighborly is closed.',
+};
+
+function NotificationsTab() {
+  const toast = useToast();
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushState().then(setState).catch(() => setState('unavailable')); }, []);
+
+  async function toggle() {
+    setBusy(true);
+    try {
+      if (state === 'on') { await disablePush(); setState('off'); toast('Push notifications turned off'); }
+      else { await enablePush(); setState('on'); toast('Push notifications turned on'); }
+    } catch (err) {
+      toast(err.response ? parseError(err).message : err.message, 'error');
+      setState(await pushState().catch(() => 'unavailable'));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="settings-section card card-pad">
+      <h3 className="card-title">Push notifications</h3>
+      {!state ? <Spinner /> : (
+        <>
+          <p className="small muted" style={{ marginBottom: 16 }}>{PUSH_TEXT[state]}</p>
+          {(state === 'on' || state === 'off') && (
+            <div><Button type="button" className={state === 'on' ? 'btn btn-ghost' : 'btn btn-primary'} loading={busy} onClick={toggle}>
+              <Bell size={16} /> {state === 'on' ? 'Turn off on this device' : 'Turn on for this device'}
+            </Button></div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------- Appearance ---------------- */
 function AppearanceTab() {
   const [pref, setPref] = useState('system');
@@ -387,6 +433,7 @@ function Settings() {
             </div>
           )}
           {tab === 'security' && <SecurityTab />}
+          {tab === 'notifications' && <NotificationsTab />}
           {tab === 'appearance' && <AppearanceTab />}
           {tab === 'account' && <AccountTab />}
         </div>

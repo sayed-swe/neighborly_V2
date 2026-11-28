@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from 'next/navigation';
 import { api, refreshSession, setAccessToken, setSessionEndHandler } from './api';
 import { clearCachedPages } from '@/components/ServiceWorker';
+import { dropPushSubscription } from './push';
 
 const AuthContext = createContext(null);
 const hasHint = () => typeof document !== 'undefined' && document.cookie.split('; ').includes('nb_session=1');
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     setStatus('anonymous');
     clearCachedPages();
+    dropPushSubscription();
   }, []);
 
   useEffect(() => {

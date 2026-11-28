@@ -16,6 +16,7 @@ import { postsRouter, commentsRouter } from './modules/posts/posts.routes.js';
 import servicesRoutes, { adminServices } from './modules/services/services.routes.js';
 import messagesRoutes from './modules/messages/messages.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
+import pushRoutes from './modules/push/push.routes.js';
 import alertRoutes from './modules/alerts/alerts.routes.js';
 import mapRoutes from './modules/map/map.routes.js';
 import { apiLimiter, rejectOperatorKeys } from './middleware/security.js';
@@ -75,6 +76,7 @@ export function createApp() {
   app.use('/api/admin/services', adminServices);
   app.use('/api/conversations', messagesRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/push', pushRoutes);
   app.use('/api/alerts', alertRoutes);
   app.use('/api/map', mapRoutes);
 
