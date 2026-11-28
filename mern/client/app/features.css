@@ -233,3 +233,8 @@ p > svg, .small > svg, .tiny > svg, .lf-body span > svg { display: inline-block;
 .profile-main { align-items: flex-start; }
 .profile-main > .avatar { align-self: flex-start; margin-top: -48px; }
 .profile-actions { align-self: center; padding-top: 12px; }
+
+/* Map clusters: count in the middle, ring split by category colour */
+.nb-cluster span { display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: var(--ring); font-weight: 700; font-size: 13px; color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / 25%); cursor: pointer; position: relative; }
+.nb-cluster span::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); z-index: -1; }
+.nb-cluster span { isolation: isolate; }
