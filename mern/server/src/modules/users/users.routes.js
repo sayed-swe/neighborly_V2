@@ -14,6 +14,7 @@ import { clearRefreshCookie } from '../auth/token.service.js';
 import { clean } from '../../utils/profanity.js';
 import { imageExists, isImageUrl } from '../uploads/storage.js';
 import { exportLimiter } from '../../middleware/security.js';
+import { Block } from './block.model.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer } from '../posts/models.js';
 import { Service, Review, ServiceRequest } from '../services/models.js';
 import { Message } from '../messages/messages.routes.js';
@@ -98,10 +99,36 @@ r.get('/me/nearby-count', async (req, res) => {
   res.json({ count, radiusKm: me.location.radiusKm });
 });
 
+/* ---------------- blocking ---------------- */
+r.get('/me/blocked', async (req, res) => {
+  const rows = await Block.find({ blocker: req.user._id }).sort({ createdAt: -1 }).populate('blocked', 'name avatarUrl role location.areaName').lean();
+  res.json({ members: rows.filter((x) => x.blocked).map((x) => ({ id: x.blocked._id, name: x.blocked.name, avatarUrl: x.blocked.avatarUrl, areaName: x.blocked.location?.areaName, blockedAt: x.createdAt })) });
+});
+
+const memberParams = validate({ params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id') }) });
+
+r.put('/:id/block', memberParams, async (req, res) => {
+  const target = await User.findById(req.valid.params.id).select('_id role');
+  if (!target) throw errors.notFound('Member not found');
+  if (target._id.equals(req.user._id)) throw errors.badRequest('You can’t block yourself.', 'SELF_BLOCK');
+  if (['moderator', 'admin'].includes(target.role)) throw errors.badRequest('Moderators and admins can’t be blocked. Report a problem instead.', 'CANT_BLOCK_STAFF');
+  await Block.updateOne({ blocker: req.user._id, blocked: target._id }, { $setOnInsert: { blocker: req.user._id, blocked: target._id } }, { upsert: true });
+  res.json({ blocked: true });
+});
+
+r.delete('/:id/block', memberParams, async (req, res) => {
+  await Block.deleteOne({ blocker: req.user._id, blocked: req.valid.params.id });
+  res.json({ blocked: false });
+});
+
 /** Public profile: what other members may see. Never the email or the exact home. */
 r.get('/:id/profile', validate({ params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id') }) }), async (req, res) => {
   const u = await User.findOne({ _id: req.valid.params.id, emailVerified: true }).lean();
   if (!u) throw errors.notFound('Member not found');
+  const [blockedByMe, blockedMe] = await Promise.all([
+    Block.exists({ blocker: req.user._id, blocked: u._id }), Block.exists({ blocker: u._id, blocked: req.user._id }),
+  ]);
+  if (blockedMe) throw errors.notFound('Member not found'); // to them, you simply aren't there
   const { Post } = await import('../posts/models.js');
   const { Service } = await import('../services/models.js');
   const [posts, services] = await Promise.all([
@@ -113,7 +140,8 @@ r.get('/:id/profile', validate({ params: z.strictObject({ id: z.string().regex(/
       id: u._id, name: u.name, avatarUrl: u.avatarUrl, role: u.role, bio: u.bio, areaName: u.location?.areaName,
       joinedAt: u.createdAt, suspended: u.status === 'suspended',
       provider: u.role === 'provider' ? { businessName: u.provider?.businessName, category: u.provider?.category, description: u.provider?.description } : undefined,
-      stats: { posts, services }, isMe: String(u._id) === String(req.user._id),
+      stats: { posts, services }, isMe: String(u._id) === String(req.user._id), blockedByMe: Boolean(blockedByMe),
+      canBlock: !['moderator', 'admin'].includes(u.role),
     },
   });
 });

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { User } from '../users/user.model.js';
+import { hiddenIds } from '../users/block.model.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer, CATEGORIES, REACTION_TYPES, REPORT_REASONS, LISTING_TYPES, CONDITIONS, LISTING_STATUS, LF_TYPES, RSVP_TYPES } from './models.js';
 import { notify, clip } from '../notifications/notify.js';
 import { authenticate, requireVerified, requirePermission } from '../../middleware/auth.js';
@@ -177,10 +178,13 @@ postsRouter.get('/', validate({ query: feedQuery }), async (req, res) => {
   if (!approx) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
 
   const filter = { status: 'active' };
+  const hidden = await hiddenIds(req.user._id); // blocked either way
   if (mine) filter.author = req.user._id;
-  else if (author) filter.author = author; // profile view: everything this member posted
-  else {
-    filter.author = { $nin: await User.find({ status: 'suspended' }).distinct('_id') }; // suspended members' content disappears
+  else if (author) {
+    if (hidden.some((id) => id.equals(author))) return res.json({ posts: [], next: null });
+    filter.author = author; // profile view: everything this member posted
+  } else {
+    filter.author = { $nin: [...hidden, ...(await User.find({ status: 'suspended' }).distinct('_id'))] }; // suspended members' content disappears
     filter.location = { $geoWithin: { $centerSphere: [approx, req.user.location.radiusKm / 6378.1] } };
   }
   if (category) filter.category = category;
@@ -323,11 +327,12 @@ const presentComment = (c, mineMap, viewer, postAuthorId) => ({
 postsRouter.get('/:id/comments', validate({ params: idParams, query: z.object({ after: cursor.optional(), limit: z.coerce.number().int().min(1).max(20).default(6) }) }), async (req, res) => {
   const post = await loadVisiblePost(req);
   const { after, limit } = req.valid.query;
-  const filter = { post: post._id, parent: null, ...(after ? cursorFilter(after, 'asc') : {}) };
+  const hidden = await hiddenIds(req.user._id);
+  const filter = { post: post._id, parent: null, author: { $nin: hidden }, ...(after ? cursorFilter(after, 'asc') : {}) };
   const tops = await Comment.find(filter).sort({ createdAt: 1, _id: 1 }).limit(limit + 1).populate('author', AUTHOR_FIELDS).lean();
   const page = tops.slice(0, limit);
   const replies = page.length
-    ? await Comment.find({ post: post._id, parent: { $in: page.map((c) => c._id) } }).sort({ createdAt: 1 }).limit(200).populate('author', AUTHOR_FIELDS).lean()
+    ? await Comment.find({ post: post._id, parent: { $in: page.map((c) => c._id) }, author: { $nin: hidden } }).sort({ createdAt: 1 }).limit(200).populate('author', AUTHOR_FIELDS).lean()
     : [];
   const mine = await myReactions(req.user, 'comment', [...page, ...replies].map((c) => c._id));
   res.json({

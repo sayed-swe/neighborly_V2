@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, startDB, stopDB, clearDB, createVerifiedUser } from './setup.js';
 import { User } from '../src/modules/users/user.model.js';
+import { Notification } from '../src/modules/notifications/notification.model.js';
 
 beforeAll(startDB);
 afterAll(stopDB);
@@ -116,6 +117,39 @@ describe('services', () => {
     const s = (await request(app).post('/api/services').set(auth(pro)).send({ name: 'Tutor', category: 'tutoring' })).body.service;
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(mod)).send({ verified: true })).status).toBe(403);
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(admin)).send({ verified: true })).body.verified).toBe(true);
+  });
+});
+
+describe('blocking', () => {
+  it('hides posts and comments both ways, stops messages and notifications, and can be undone', async () => {
+    const me = await member('me@example.com');
+    const pest = await member('pest@example.com');
+    const mod = await member('mod@example.com', { role: 'moderator' });
+    const { body: { post: theirs } } = await post(pest, { text: 'Their post' });
+    const { body: { post: mine } } = await post(me, { text: 'My post' });
+    await request(app).post(`/api/posts/${mine.id}/comments`).set(auth(pest)).send({ text: 'Rude comment' }).expect(201);
+    const conv = (await request(app).post('/api/conversations').set(auth(pest)).send({ userId: me.user.id })).body;
+
+    expect((await request(app).put(`/api/users/${mod.user.id}/block`).set(auth(me))).status).toBe(400); // staff
+    await request(app).put(`/api/users/${pest.user.id}/block`).set(auth(me)).expect(200);
+
+    const feed = async (u) => (await request(app).get('/api/posts').set(auth(u))).body.posts.map((p) => p.text);
+    expect(await feed(me)).toEqual(['My post']);
+    expect(await feed(pest)).toEqual(['Their post']); // works both ways
+    expect((await request(app).get(`/api/posts/${mine.id}/comments`).set(auth(me))).body.comments).toHaveLength(0);
+    expect((await request(app).get(`/api/users/${me.user.id}/profile`).set(auth(pest))).status).toBe(404);
+    expect((await request(app).get(`/api/users/${pest.user.id}/profile`).set(auth(me))).body.profile.blockedByMe).toBe(true);
+    expect((await request(app).post(`/api/conversations/${conv.id}/messages`).set(auth(pest)).send({ body: 'hey' })).body.error.code).toBe('BLOCKED');
+    expect((await request(app).post('/api/conversations').set(auth(me)).send({ userId: pest.user.id })).status).toBe(403);
+
+    const before = await Notification.countDocuments({ user: me.user.id });
+    await request(app).put(`/api/posts/${mine.id}/reaction`).set(auth(pest)).send({ type: 'like' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await Notification.countDocuments({ user: me.user.id })).toBe(before);
+    expect((await request(app).get('/api/users/me/blocked').set(auth(me))).body.members.map((m) => m.id)).toEqual([pest.user.id]);
+
+    await request(app).delete(`/api/users/${pest.user.id}/block`).set(auth(me)).expect(200);
+    expect(await feed(me)).toHaveLength(2);
   });
 });
 

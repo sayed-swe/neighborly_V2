@@ -2,13 +2,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BadgeCheck, CalendarDays, MapPin, Pencil, UserX } from 'lucide-react';
+import { Ban, BadgeCheck, CalendarDays, MapPin, Pencil, UserX } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/permissions';
 import { label } from '@/lib/categories';
 import { SERVICE_CATEGORIES } from '@/lib/schemas';
 import { usePaged } from '@/lib/usePaged';
-import { Alert, Avatar, Spinner } from '@/components/ui';
+import { Alert, Avatar, Button, Spinner, useToast } from '@/components/ui';
 import PostCard from '@/components/feed/PostCard';
 import { MessageButton } from '@/components/feed/ItemDetails';
 import { ServiceCard } from '@/components/services';
@@ -37,6 +37,22 @@ function Services({ isMe }) {
   return <div className="svc-grid">{list.map((s) => <ServiceCard key={s.id} s={s} />)}</div>;
 }
 
+function BlockButton({ p, onChange }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function toggle() {
+    if (!p.blockedByMe && !window.confirm(`Block ${p.name}? You won’t see each other’s posts or comments, they can’t message you, and you won’t get notifications from them. They aren’t told.`)) return;
+    setBusy(true);
+    try {
+      const { data } = p.blockedByMe ? await api.delete(`/users/${p.id}/block`) : await api.put(`/users/${p.id}/block`);
+      onChange(data.blocked);
+      toast(data.blocked ? `${p.name} is blocked` : `${p.name} is unblocked`);
+    } catch (e) { toast(parseError(e).message, 'error'); }
+    setBusy(false);
+  }
+  return <Button className="btn btn-ghost btn-sm" loading={busy} onClick={toggle}><Ban size={15} /> {p.blockedByMe ? 'Unblock' : 'Block'}</Button>;
+}
+
 export default function Profile() {
   const { id } = useParams();
   const [p, setP] = useState(null);
@@ -63,7 +79,12 @@ export default function Profile() {
             {p.bio && <p className="profile-bio">{p.bio}</p>}
           </div>
           <div className="profile-actions">
-            {p.isMe ? <Link href="/settings?tab=profile" className="btn btn-sm"><Pencil size={15} /> Edit profile</Link> : !p.suspended && <MessageButton userId={p.id} />}
+            {p.isMe ? <Link href="/settings?tab=profile" className="btn btn-sm"><Pencil size={15} /> Edit profile</Link> : (
+              <>
+                {!p.suspended && !p.blockedByMe && <MessageButton userId={p.id} />}
+                {p.canBlock && <BlockButton p={p} onChange={(blocked) => setP((cur) => ({ ...cur, blockedByMe: blocked }))} />}
+              </>
+            )}
           </div>
         </div>
         {p.suspended && <div style={{ padding: '0 20px 16px' }}><Alert kind="warn"><UserX size={14} /> This account is suspended.</Alert></div>}
@@ -71,7 +92,8 @@ export default function Profile() {
           {tabs.map(([k, l]) => <button key={k} className={`tab-btn ${tab === k ? 'is-active' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}
         </nav>
       </section>
-      {tab === 'posts' && <Posts id={p.id} />}
+      {p.blockedByMe && <Alert kind="info">You blocked {p.name}. You won’t see their posts or comments, and they can’t message you.</Alert>}
+      {tab === 'posts' && !p.blockedByMe && <Posts id={p.id} />}
       {tab === 'services' && <Services isMe={p.isMe} />}
       {tab === 'about' && (
         <section className="card card-pad">
