@@ -10,7 +10,9 @@
     "test": "vitest run",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "seed:demo": "node src/scripts/seedDemo.js",
-    "migrate:uploads": "node src/scripts/migrateUploads.js"
+    "migrate:uploads": "node src/scripts/migrateUploads.js",
+    "seed:community": "node src/scripts/seedCommunity.js",
+    "check:community": "node src/scripts/checkCommunity.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
