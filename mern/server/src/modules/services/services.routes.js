@@ -19,6 +19,16 @@ const oid = z.string().refine(mongoose.isValidObjectId, 'Invalid id');
 const idParams = z.strictObject({ id: oid });
 const PROVIDER = 'name avatarUrl role provider.businessName';
 
+/** Providers travel further than residents walk: a service is "in range" a bit beyond the feed radius. */
+const reachKm = (user) => Math.max(5, (user.location?.radiusKm ?? 3) * 2);
+
+/** Reviews only from verified neighbours who live within reach of the service (not the provider). */
+function canReview(s, viewer) {
+  const here = viewer.location?.approx?.coordinates;
+  if (!here || String(s.provider?._id ?? s.provider) === String(viewer._id)) return false;
+  return distanceKm(here, s.location.coordinates) <= reachKm(viewer);
+}
+
 function present(s, viewer) {
   const here = viewer.location?.approx?.coordinates;
   return {
@@ -28,6 +38,7 @@ function present(s, viewer) {
     distanceKm: here ? Math.round(distanceKm(here, s.location.coordinates) * 10) / 10 : null,
     provider: s.provider?._id ? { id: s.provider._id, name: s.provider.name, avatarUrl: s.provider.avatarUrl, business: s.provider.provider?.businessName } : null,
     mine: String(s.provider?._id ?? s.provider) === String(viewer._id),
+    canReview: canReview(s, viewer),
   };
 }
 
@@ -52,7 +63,7 @@ r.get('/', validate({ query: listQuery }), async (req, res) => {
   if (!mine) {
     if (!approx) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
     // Providers travel further than residents walk, so look a bit beyond the feed radius
-    filter.location = { $geoWithin: { $centerSphere: [approx, Math.max(5, req.user.location.radiusKm * 2) / 6378.1] } };
+    filter.location = { $geoWithin: { $centerSphere: [approx, reachKm(req.user) / 6378.1] } };
     filter.provider = { $nin: await User.find({ status: 'suspended' }).distinct('_id') };
   }
   if (category) filter.category = category;
@@ -150,6 +161,7 @@ r.post('/:id/reviews', commentLimiter, validate({ params: idParams, body: z.stri
   const s = await Service.findById(req.valid.params.id);
   if (!s || !s.active) throw errors.notFound('Service not found');
   if (s.provider.equals(req.user._id)) throw errors.badRequest('You can’t review your own service.', 'SELF_REVIEW');
+  if (!canReview(s, req.user)) throw errors.forbidden('Only neighbours who live within reach of this service can review it.', 'OUT_OF_RANGE');
   // Reviews are upserted: a member has one review per service and can update it
   await Review.updateOne({ service: s._id, author: req.user._id }, { rating: req.body.rating, text: req.body.text }, { upsert: true });
   await recomputeRating(s._id);

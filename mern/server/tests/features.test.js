@@ -97,6 +97,20 @@ describe('services', () => {
     expect((await request(app).get('/api/services').set(auth(resident))).body.services).toHaveLength(1);
   });
 
+  it('accepts reviews only from neighbours within reach of the service', async () => {
+    const pro = await member('pro@example.com', { role: 'provider' });
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    const s = (await request(app).post('/api/services').set(auth(pro)).send({ name: 'Rafiq Plumbing', category: 'plumber' })).body.service;
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(near))).body.service.canReview).toBe(true);
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(far))).body.service.canReview).toBe(false);
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(pro))).body.service.canReview).toBe(false); // own service
+    const r = await request(app).post(`/api/services/${s.id}/reviews`).set(auth(far)).send({ rating: 1, text: 'Never used it' });
+    expect(r.status).toBe(403);
+    expect(r.body.error.code).toBe('OUT_OF_RANGE');
+    await request(app).post(`/api/services/${s.id}/reviews`).set(auth(near)).send({ rating: 5 }).expect(201);
+  });
+
   it('runs a service request through its allowed steps only', async () => {
     const pro = await member('pro@example.com', { role: 'provider' });
     const cust = await member('c@example.com');
@@ -142,6 +156,20 @@ describe('following', () => {
 
     await request(app).delete(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200);
     expect((await request(app).get('/api/posts?following=1').set(auth(a))).body.posts).toHaveLength(0);
+describe('lost & found alerts', () => {
+  it('tells verified neighbours close by, not the poster or people far away', async () => {
+    const owner = await member('owner@example.com');
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    const res = await post(owner, { category: 'lost-found', title: 'Grey cat, blue collar', lost: { kind: 'lost', place: 'Road 5' } });
+    expect(res.status).toBe(201);
+    expect(res.body.notified).toBe(1);
+    const n = await Notification.find({ type: 'lost_found' }).lean();
+    expect(n.map((x) => String(x.user))).toEqual([near.user.id]);
+    expect(n[0]).toMatchObject({ message: 'Lost nearby: Grey cat, blue collar · Road 5', link: `/post/${res.body.post.id}` });
+    expect(far).toBeTruthy();
+    // other post types don't notify anyone
+    expect((await post(owner, { category: 'news', text: 'Road 5 repaved' })).body.notified).toBeUndefined();
   });
 });
 

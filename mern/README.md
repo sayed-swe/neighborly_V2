@@ -44,6 +44,22 @@ Open http://localhost:3000.
 | `npm run seed:admin` | Create or promote an admin |
 | `npm run seed:demo` | Load (or reload) demo neighbours, posts and reports |
 
+## Test community (local)
+
+A ready-made community for exploring and testing every feature: **441 synthetic accounts** across 27 Dhaka neighbourhoods (Dhanmondi, Lalmatia, Mohammadpur, Shyamoli, Mirpur 1/2/10, Pallabi, Uttara 4/7/11, Gulshan 1/2, Banani, Baridhara, Bashundhara, Badda, Rampura, Mohakhali, Tejgaon, Farmgate, Malibagh, Khilgaon, Motijheel, Wari, Lalbagh), with six weeks of activity: posts of every type, comments, replies, reactions, shares, RSVPs, help offers, 70 service providers in every category with reviews and bookings, conversations, notifications, emergency alerts, reports and moderation history.
+
+```bash
+# with `npm run dev` running (it starts the local database on port 27027)
+MONGODB_URI=mongodb://127.0.0.1:27027/neighborly npm run seed:community            # once; safe to run again
+MONGODB_URI=mongodb://127.0.0.1:27027/neighborly npm run seed:community -- --reset # rebuild from scratch
+npm run check:community   # 40 end-to-end checks against the running API; cleans up after itself
+```
+
+- **It persists.** The data lives in the local database (`server/.data/db`), so restarting the app keeps it. Running the seed again does nothing unless you pass `--reset`.
+- **Sign in** with any address ending in `@community.neighborly.test` and the password `demo-pass-2026`. `admin@community.neighborly.test` is the admin; the seed prints a moderator, a provider and a resident for each area when it finishes.
+- **Everything is synthetic.** Names are random combinations, avatars and photos are generated patterns, and the emails use a reserved test domain, so nothing can reach a real person. The seed never touches accounts outside that domain.
+- Special cases for testing the admin tools are included: suspended spammers with hidden and removed posts, unconfirmed accounts, a locked-out account, and open and handled reports.
+
 ## Google sign-in & real emails
 
 Both are configured in `server/.env` (git-ignored). Restart `npm run dev` after editing it. The API terminal prints whether each is working.
