@@ -116,7 +116,10 @@ export default function ServiceDetail() {
 
         <section className="card card-pad" id="review">
           <h2 className="card-title">Reviews</h2>
-          {!s.mine && (
+          {!s.mine && !s.canReview && (
+            <p className="small muted">Only neighbours who live within reach of this service can review it, so ratings come from people it actually serves.</p>
+          )}
+          {!s.mine && s.canReview && (
             <div className="review-form">
               <p className="small muted">{myReview ? 'Update your review' : 'Used this service? Rate it for your neighbours.'}</p>
               <StarInput value={rating} onChange={setRating} />
