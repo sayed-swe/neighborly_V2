@@ -116,6 +116,33 @@ async function dailySeries(Model, days = 14, match = {}) {
   });
 }
 
+/**
+ * Moderation speed over the last 30 days: share of reports handled within 24 hours of being
+ * filed, the median time to handle one, and how long the oldest open report has waited.
+ */
+async function moderationStats(now = new Date()) {
+  const since = new Date(now.getTime() - 30 * 864e5);
+  const [handled, oldestOpen, filed] = await Promise.all([
+    Report.aggregate([
+      { $match: { handledAt: { $gte: since }, status: { $in: ['actioned', 'dismissed'] } } },
+      { $project: { hours: { $divide: [{ $subtract: ['$handledAt', '$createdAt'] }, 3600e3] } } },
+      { $sort: { hours: 1 } },
+    ]),
+    Report.findOne({ status: 'open' }).sort({ createdAt: 1 }).select('createdAt').lean(),
+    dailySeries(Report),
+  ]);
+  const within = handled.filter((x) => x.hours <= 24).length;
+  const median = handled.length ? handled[Math.floor((handled.length - 1) / 2)].hours : null;
+  return {
+    handled: handled.length,
+    within24h: within,
+    pctWithin24h: handled.length ? Math.round((within / handled.length) * 100) : null,
+    medianHours: median === null ? null : Math.round(median * 10) / 10,
+    oldestOpenHours: oldestOpen ? Math.round((now - oldestOpen.createdAt) / 3600e3) : null,
+    filed,
+  };
+}
+
 r.get('/overview', requirePermission('admin:dashboard'), async (_req, res) => {
   const weekAgo = new Date(Date.now() - 7 * 864e5);
   const [users, verified, suspended, newUsers, postsByStatus, comments, reactions, shares, openReports, signups, postsPerDay, commentsPerDay,
@@ -131,10 +158,12 @@ r.get('/overview', requirePermission('admin:dashboard'), async (_req, res) => {
     User.aggregate([{ $match: { 'location.areaName': { $exists: true } } }, { $group: { _id: '$location.areaName', count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 6 }]),
     AuditEvent.find({ type: { $nin: ['login', 'logout'] } }).sort({ createdAt: -1 }).limit(8).populate('user actor', 'name').lean(),
   ]);
+  const moderation = await moderationStats();
   const status = Object.fromEntries(postsByStatus.map((x) => [x._id, x.count]));
   res.json({
     totals: { users, verified, suspended, newUsers, posts: (status.active ?? 0) + (status.hidden ?? 0) + (status.removed ?? 0), hiddenPosts: (status.hidden ?? 0) + (status.removed ?? 0), comments, reactions, shares, openReports },
     series: { signups, posts: postsPerDay, comments: commentsPerDay },
+    moderation,
     byRole: Object.fromEntries(byRole.map((x) => [x._id, x.count])),
     byCategory: byCategory.map((x) => ({ category: x._id, count: x.count })),
     topAreas: topAreas.map((x) => ({ area: x._id, count: x.count })),
