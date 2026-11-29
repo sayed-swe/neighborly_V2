@@ -1,5 +1,6 @@
 import { Notification } from './notification.model.js';
 import { pushTo } from '../push/push.js';
+import { Block } from '../users/block.model.js';
 
 const clip = (s, n = 60) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s ?? '');
 export { clip };
@@ -12,11 +13,13 @@ export { clip };
 export function notify({ user, actor, type, message, link, ref, dedupe = false }) {
   if (!user || (actor && String(user) === String(actor))) return;
   const doc = { user, actor, type, message, link, ref };
-  const op = dedupe
-    ? Notification.updateOne({ user, actor, type, ref }, { $set: { ...doc, read: false }, $currentDate: { updatedAt: true } }, { upsert: true })
-    : Notification.create(doc);
-  Promise.resolve(op).catch((err) => console.error('notify failed', err.message));
-  pushTo([user], { title: 'Neighborly', body: message, link, tag: dedupe ? `${type}:${ref}` : undefined }).catch(() => {});
+  (async () => {
+    if (actor && (await Block.exists({ blocker: user, blocked: actor }))) return; // they blocked this person
+    await (dedupe
+      ? Notification.updateOne({ user, actor, type, ref }, { $set: { ...doc, read: false }, $currentDate: { updatedAt: true } }, { upsert: true })
+      : Notification.create(doc));
+    await pushTo([user], { title: 'Neighborly', body: message, link, tag: dedupe ? `${type}:${ref}` : undefined });
+  })().catch((err) => console.error('notify failed', err.message));
 }
 
 /** One notification each for many recipients (emergency alerts). */

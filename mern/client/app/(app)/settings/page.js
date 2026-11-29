@@ -250,6 +250,8 @@ function SecurityTab() {
         )}
       </section>
 
+      <BlockedMembers />
+
       <section className="card card-pad">
         <h3 className="card-title">{t('Recent security activity')}</h3>
         <p className="small muted" style={{ marginBottom: 12 }}>{t('Don’t recognise something? Change your password and sign out everywhere.')}</p>
@@ -265,6 +267,34 @@ function SecurityTab() {
         )}
       </section>
     </div>
+  );
+}
+
+function BlockedMembers() {
+  const t = useT();
+  const toast = useToast();
+  const [list, setList] = useState(null);
+  useEffect(() => { api.get('/users/me/blocked').then(({ data }) => setList(data.members)).catch(() => setList([])); }, []);
+  async function unblock(m) {
+    try { await api.delete(`/users/${m.id}/block`); setList((l) => l.filter((x) => x.id !== m.id)); toast(t('{name} is unblocked', { name: m.name })); }
+    catch (err) { toast(parseError(err).message, 'error'); }
+  }
+  return (
+    <section className="card card-pad">
+      <h3 className="card-title">{t('Blocked members')}</h3>
+      <p className="small muted" style={{ marginBottom: 12 }}>{t('You don’t see each other’s posts or comments, they can’t message you, and you get no notifications from them. They aren’t told.')}</p>
+      {!list ? <Spinner /> : list.length === 0 ? <p className="small muted">{t('You haven’t blocked anyone.')}</p> : (
+        <ul className="session-list">
+          {list.map((m) => (
+            <li key={m.id}>
+              <Avatar user={m} size={36} />
+              <div style={{ flex: 1, minWidth: 0 }}><strong>{m.name}</strong><p className="tiny muted">{m.areaName}</p></div>
+              <button className="btn btn-ghost btn-sm" onClick={() => unblock(m)}>{t('Unblock')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
