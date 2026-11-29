@@ -97,6 +97,20 @@ describe('services', () => {
     expect((await request(app).get('/api/services').set(auth(resident))).body.services).toHaveLength(1);
   });
 
+  it('accepts reviews only from neighbours within reach of the service', async () => {
+    const pro = await member('pro@example.com', { role: 'provider' });
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    const s = (await request(app).post('/api/services').set(auth(pro)).send({ name: 'Rafiq Plumbing', category: 'plumber' })).body.service;
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(near))).body.service.canReview).toBe(true);
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(far))).body.service.canReview).toBe(false);
+    expect((await request(app).get(`/api/services/${s.id}`).set(auth(pro))).body.service.canReview).toBe(false); // own service
+    const r = await request(app).post(`/api/services/${s.id}/reviews`).set(auth(far)).send({ rating: 1, text: 'Never used it' });
+    expect(r.status).toBe(403);
+    expect(r.body.error.code).toBe('OUT_OF_RANGE');
+    await request(app).post(`/api/services/${s.id}/reviews`).set(auth(near)).send({ rating: 5 }).expect(201);
+  });
+
   it('runs a service request through its allowed steps only', async () => {
     const pro = await member('pro@example.com', { role: 'provider' });
     const cust = await member('c@example.com');
