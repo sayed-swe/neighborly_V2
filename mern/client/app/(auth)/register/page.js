@@ -51,7 +51,7 @@ function RegisterForm() {
 
   async function onSubmit(values) {
     setServerError('');
-    const body = { ...values };
+    const body = { ...values, lang }; // emails will use the language they signed up in
     if (body.role !== 'provider') { delete body.businessName; delete body.serviceCategory; }
     try {
       await api.post('/auth/register', body);
