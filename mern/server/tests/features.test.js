@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, startDB, stopDB, clearDB, createVerifiedUser } from './setup.js';
 import { User } from '../src/modules/users/user.model.js';
+import { Notification } from '../src/modules/notifications/notification.model.js';
 
 beforeAll(startDB);
 afterAll(stopDB);
@@ -116,6 +117,31 @@ describe('services', () => {
     const s = (await request(app).post('/api/services').set(auth(pro)).send({ name: 'Tutor', category: 'tutoring' })).body.service;
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(mod)).send({ verified: true })).status).toBe(403);
     expect((await request(app).patch(`/api/admin/services/${s.id}`).set(auth(admin)).send({ verified: true })).body.verified).toBe(true);
+  });
+});
+
+describe('following', () => {
+  it('follows and unfollows, notifies once, and fills the Following feed from anywhere', async () => {
+    const a = await member('a@example.com');
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    await post(far, { text: 'Hello from Chattogram' }).then((r) => expect(r.status).toBe(201));
+    expect((await request(app).get('/api/posts').set(auth(a))).body.posts).toHaveLength(0); // out of range
+
+    const f = await request(app).put(`/api/users/${far.user.id}/follow`).set(auth(a));
+    expect(f.body).toEqual({ following: true, followers: 1 });
+    await request(app).put(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200); // idempotent
+    expect((await request(app).put(`/api/users/${a.user.id}/follow`).set(auth(a))).status).toBe(400);
+    expect(await Notification.countDocuments({ user: far.user.id, type: 'follow' })).toBe(1);
+
+    const feed = (await request(app).get('/api/posts?following=1').set(auth(a))).body.posts;
+    expect(feed.map((p) => p.text)).toEqual(['Hello from Chattogram']);
+    const prof = (await request(app).get(`/api/users/${far.user.id}/profile`).set(auth(a))).body.profile;
+    expect(prof).toMatchObject({ isFollowing: true, stats: { followers: 1, following: 0 } });
+    expect((await request(app).get(`/api/users/${far.user.id}/followers`).set(auth(near))).body.members.map((m) => m.id)).toEqual([a.user.id]);
+
+    await request(app).delete(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200);
+    expect((await request(app).get('/api/posts?following=1').set(auth(a))).body.posts).toHaveLength(0);
   });
 });
 

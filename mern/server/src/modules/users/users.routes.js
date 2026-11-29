@@ -13,7 +13,9 @@ import { errors } from '../../utils/AppError.js';
 import { clearRefreshCookie } from '../auth/token.service.js';
 import { clean } from '../../utils/profanity.js';
 import { imageExists, isImageUrl } from '../uploads/storage.js';
-import { exportLimiter } from '../../middleware/security.js';
+import { exportLimiter, commentLimiter } from '../../middleware/security.js';
+import { Follow } from './follow.model.js';
+import { notify } from '../notifications/notify.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer } from '../posts/models.js';
 import { Service, Review, ServiceRequest } from '../services/models.js';
 import { Message } from '../messages/messages.routes.js';
@@ -103,19 +105,52 @@ r.get('/:id/profile', validate({ params: z.strictObject({ id: z.string().regex(/
   if (!u) throw errors.notFound('Member not found');
   const { Post } = await import('../posts/models.js');
   const { Service } = await import('../services/models.js');
-  const [posts, services] = await Promise.all([
+  const [posts, services, followers, following, isFollowing] = await Promise.all([
     Post.countDocuments({ author: u._id, status: 'active' }),
     Service.countDocuments({ provider: u._id, active: true }),
+    Follow.countDocuments({ following: u._id }),
+    Follow.countDocuments({ follower: u._id }),
+    Follow.exists({ follower: req.user._id, following: u._id }),
   ]);
   res.json({
     profile: {
       id: u._id, name: u.name, avatarUrl: u.avatarUrl, role: u.role, bio: u.bio, areaName: u.location?.areaName,
       joinedAt: u.createdAt, suspended: u.status === 'suspended',
       provider: u.role === 'provider' ? { businessName: u.provider?.businessName, category: u.provider?.category, description: u.provider?.description } : undefined,
-      stats: { posts, services }, isMe: String(u._id) === String(req.user._id),
+      stats: { posts, services, followers, following }, isMe: String(u._id) === String(req.user._id), isFollowing: Boolean(isFollowing),
     },
   });
 });
+
+/* ---------------- following ---------------- */
+const memberId = z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id') });
+
+r.put('/:id/follow', commentLimiter, validate({ params: memberId }), async (req, res) => {
+  const target = await User.findOne({ _id: req.valid.params.id, emailVerified: true, status: 'active' }).select('_id');
+  if (!target) throw errors.notFound('Member not found');
+  if (target._id.equals(req.user._id)) throw errors.badRequest('You can’t follow yourself.', 'SELF_FOLLOW');
+  const r0 = await Follow.updateOne({ follower: req.user._id, following: target._id }, { $setOnInsert: { follower: req.user._id, following: target._id } }, { upsert: true });
+  if (r0.upsertedCount) {
+    notify({ user: target._id, actor: req.user._id, type: 'follow', ref: req.user._id, link: `/u/${req.user._id}`, dedupe: true, message: `${req.user.name} started following you` });
+  }
+  res.json({ following: true, followers: await Follow.countDocuments({ following: target._id }) });
+});
+
+r.delete('/:id/follow', validate({ params: memberId }), async (req, res) => {
+  await Follow.deleteOne({ follower: req.user._id, following: req.valid.params.id });
+  res.json({ following: false, followers: await Follow.countDocuments({ following: req.valid.params.id }) });
+});
+
+const presentMember = (u) => ({ id: u._id, name: u.name, avatarUrl: u.avatarUrl, role: u.role, areaName: u.location?.areaName });
+
+// Followers / following lists, newest first (public, like the counts)
+for (const [path, mine, theirs] of [['followers', 'following', 'follower'], ['following', 'follower', 'following']]) {
+  r.get(`/:id/${path}`, validate({ params: memberId }), async (req, res) => {
+    const rows = await Follow.find({ [mine]: req.valid.params.id }).sort({ createdAt: -1 }).limit(200)
+      .populate({ path: theirs, select: 'name avatarUrl role location.areaName status', match: { status: 'active' } }).lean();
+    res.json({ members: rows.map((x) => x[theirs]).filter(Boolean).map(presentMember) });
+  });
+}
 
 r.get('/me/activity', async (req, res) => {
   const events = await AuditEvent.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(20).select('type ip userAgent createdAt').lean();

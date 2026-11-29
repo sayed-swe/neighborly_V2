@@ -216,7 +216,13 @@
 .profile-id { flex: 1; min-width: 220px; display: grid; gap: 4px; padding-top: 12px; }
 .profile-id h1 { font-size: clamp(24px, 3vw, 30px); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .profile-bio { color: var(--ink-2); }
-.profile-actions { padding-bottom: 4px; }
+.profile-actions { padding-bottom: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-follows { display: flex; gap: 16px; margin-top: 4px; color: var(--muted); }
+.profile-follows strong { color: var(--ink); }
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.people-list a { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: var(--r); text-decoration: none; }
+.people-list a:hover { background: var(--paper-2); }
+.people-list a > span { display: grid; }
 .profile-tabs { padding: 0 12px; border-top: 1px solid var(--line); border-bottom: 0; }
 .about { display: grid; grid-template-columns: 120px 1fr; gap: 10px 16px; margin: 0; }
 .about dt { color: var(--muted); font-weight: 600; font-size: 14px; }

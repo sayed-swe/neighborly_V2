@@ -89,6 +89,10 @@ const bn = {
   'Never share anyone’s private details.': 'কারও ব্যক্তিগত তথ্য কখনো শেয়ার করবেন না।',
   'See something wrong? Use ⋯ → Report.': 'ভুল কিছু দেখলে ⋯ → রিপোর্ট ব্যবহার করুন।',
 
+  Following: 'অনুসরণ করছেন',
+  'Nothing from people you follow yet': 'যাদের অনুসরণ করছেন তাদের কোনো পোস্ট এখনো নেই',
+  'Follow neighbours from their profile to see their posts here, wherever they are.': 'প্রতিবেশীদের প্রোফাইল থেকে অনুসরণ করুন, তারা যেখানেই থাকুন তাদের পোস্ট এখানে দেখবেন।',
+
   // Time
   'just now': 'এইমাত্র',
 
