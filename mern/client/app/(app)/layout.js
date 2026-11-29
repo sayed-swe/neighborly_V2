@@ -18,10 +18,11 @@ export default function AppLayout({ children }) {
 
   useEffect(() => {
     if (status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    else if (status === 'authenticated' && !user.onboardingComplete && pathname !== '/onboarding') router.replace('/onboarding');
+    else if (status !== 'loading' && user && !user.onboardingComplete && pathname !== '/onboarding') router.replace('/onboarding');
   }, [status, user, pathname, router]);
 
-  if (status !== 'authenticated' || (!user.onboardingComplete && pathname !== '/onboarding')) {
+  const ready = status === 'authenticated' || status === 'offline';
+  if (!ready || (!user.onboardingComplete && pathname !== '/onboarding')) {
     return <div className="page-loader" aria-live="polite"><Spinner size={28} /><span className="sr-only">Loading your neighbourhood…</span></div>;
   }
   if (pathname === '/onboarding') return children;

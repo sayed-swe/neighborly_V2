@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, startDB, stopDB, clearDB, createVerifiedUser } from './setup.js';
 import { User } from '../src/modules/users/user.model.js';
-import { Post } from '../src/modules/posts/models.js';
+import { Post, Report } from '../src/modules/posts/models.js';
 
 beforeAll(startDB);
 afterAll(stopDB);
@@ -222,6 +222,29 @@ describe('ownership & moderation', () => {
     expect((await request(app).get('/api/admin/audit').set(auth(a))).status).toBe(403);
     expect((await request(app).get('/api/admin/audit').set(auth(admin))).status).toBe(200);
   });
+
+  it('reports how many reports were handled within 24 hours', async () => {
+    const admin = await member('admin@example.com');
+    await User.updateOne({ email: 'admin@example.com' }, { role: 'admin' });
+    const a = await member('a@example.com');
+    const b = await member('b@example.com');
+    const ids = [];
+    for (const text of ['one', 'two', 'three']) {
+      const { body: { post: p } } = await post(a, { text: `spam ${text}` });
+      await request(app).post(`/api/posts/${p.id}/report`).set(auth(b)).send({ reason: 'spam' }).expect(201);
+      ids.push(p.id);
+    }
+    const hoursAgo = (h) => new Date(Date.now() - h * 3600e3);
+    // fast (2 h), slow (30 h), still open (filed 5 h ago)
+    // createdAt is immutable in Mongoose, so backdate through the driver
+    const set = (i, v) => Report.collection.updateOne({ target: new Post.base.Types.ObjectId(ids[i]) }, { $set: v });
+    await set(0, { status: 'actioned', createdAt: hoursAgo(3), handledAt: hoursAgo(1) });
+    await set(1, { status: 'dismissed', createdAt: hoursAgo(40), handledAt: hoursAgo(10) });
+    await set(2, { createdAt: hoursAgo(5) });
+    const m = (await request(app).get('/api/admin/overview').set(auth(admin))).body.moderation;
+    expect(m).toMatchObject({ handled: 2, within24h: 1, pctWithin24h: 50, oldestOpenHours: 5 });
+    expect(m.filed).toHaveLength(14);
+  });
 });
 
 describe('image uploads', () => {
@@ -261,5 +284,18 @@ describe('image uploads', () => {
     const fake = await request(app).post('/api/uploads').set(auth(a)).attach('image', Buffer.from('<script>alert(1)</script>'), 'x.png');
     expect(fake.status).toBe(400);
     expect((await request(app).post('/api/uploads').attach('image', png(), 'a.png')).status).toBe(401);
+  });
+
+  it('sets and removes a profile photo, accepting only uploaded images', async () => {
+    const a = await member('a@example.com');
+    const up = await request(app).post('/api/uploads').set(auth(a)).attach('image', png(), 'me.png');
+    const set = await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: up.body.url });
+    expect(set.status).toBe(200);
+    expect(set.body.user.avatarUrl).toBe(up.body.url);
+    expect((await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: 'https://evil.example/x.png' })).status).toBe(422);
+    expect((await request(app).put('/api/users/me/avatar').set(auth(a)).send({ url: `/api/uploads/${'a'.repeat(32)}.png` })).status).toBe(400); // never uploaded
+    const del = await request(app).delete('/api/users/me/avatar').set(auth(a));
+    expect(del.status).toBe(200);
+    expect(del.body.user.avatarUrl).toBeUndefined();
   });
 });

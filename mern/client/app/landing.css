@@ -73,7 +73,7 @@
 .problem-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: start; }
 .problem-list { display: grid; gap: 14px; }
 .problem-list p { padding: 14px 18px; border-radius: var(--r); background: var(--paper); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-.pill-src { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--paper-2); padding: 2px 8px; border-radius: 6px; }
+.pill-src { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); background: var(--paper-2); padding: 2px 8px; border-radius: 6px; }
 .problem-answer { background: var(--green) !important; color: #fff !important; font-weight: 600; align-items: center !important; }
 @media (max-width: 860px) { .problem-grid { grid-template-columns: 1fr; gap: 28px; } }
 

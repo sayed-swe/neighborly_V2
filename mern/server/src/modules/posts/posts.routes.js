@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { User } from '../users/user.model.js';
+import { Follow } from '../users/follow.model.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer, CATEGORIES, REACTION_TYPES, REPORT_REASONS, LISTING_TYPES, CONDITIONS, LISTING_STATUS, LF_TYPES, RSVP_TYPES } from './models.js';
 import { notify, clip } from '../notifications/notify.js';
 import { authenticate, requireVerified, requirePermission } from '../../middleware/auth.js';
@@ -166,19 +167,26 @@ const feedQuery = z.object({
   state: z.enum([...LISTING_STATUS, 'open', 'reunited', 'resolved']).optional(),
   when: z.enum(['upcoming', 'past']).optional(),
   mine: z.enum(['1']).optional(),
+  following: z.enum(['1']).optional(),
   q: z.string().trim().min(2).max(80).optional(),
   before: cursor.optional(),
   limit: z.coerce.number().int().min(1).max(20).default(10),
 });
 
 postsRouter.get('/', validate({ query: feedQuery }), async (req, res) => {
-  const { category, mine, author, kind, state, when, q, before, limit } = req.valid.query;
+  const { category, mine, following, author, kind, state, when, q, before, limit } = req.valid.query;
   const approx = req.user.location?.approx?.coordinates;
   if (!approx) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
 
   const filter = { status: 'active' };
   if (mine) filter.author = req.user._id;
   else if (author) filter.author = author; // profile view: everything this member posted
+  else if (following) {
+    // People you follow, wherever they post (you chose to follow them), minus suspended members
+    const ids = await Follow.find({ follower: req.user._id }).distinct('following');
+    const suspended = await User.find({ _id: { $in: ids }, status: 'suspended' }).distinct('_id');
+    filter.author = { $in: ids.filter((id) => !suspended.some((s) => s.equals(id))) };
+  }
   else {
     filter.author = { $nin: await User.find({ status: 'suspended' }).distinct('_id') }; // suspended members' content disappears
     filter.location = { $geoWithin: { $centerSphere: [approx, req.user.location.radiusKm / 6378.1] } };

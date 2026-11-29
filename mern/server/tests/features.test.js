@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, startDB, stopDB, clearDB, createVerifiedUser } from './setup.js';
 import { User } from '../src/modules/users/user.model.js';
+import { Notification } from '../src/modules/notifications/notification.model.js';
 
 beforeAll(startDB);
 afterAll(stopDB);
@@ -119,6 +120,31 @@ describe('services', () => {
   });
 });
 
+describe('following', () => {
+  it('follows and unfollows, notifies once, and fills the Following feed from anywhere', async () => {
+    const a = await member('a@example.com');
+    const near = await member('near@example.com');
+    const far = await member('far@example.com', { where: FAR });
+    await post(far, { text: 'Hello from Chattogram' }).then((r) => expect(r.status).toBe(201));
+    expect((await request(app).get('/api/posts').set(auth(a))).body.posts).toHaveLength(0); // out of range
+
+    const f = await request(app).put(`/api/users/${far.user.id}/follow`).set(auth(a));
+    expect(f.body).toEqual({ following: true, followers: 1 });
+    await request(app).put(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200); // idempotent
+    expect((await request(app).put(`/api/users/${a.user.id}/follow`).set(auth(a))).status).toBe(400);
+    expect(await Notification.countDocuments({ user: far.user.id, type: 'follow' })).toBe(1);
+
+    const feed = (await request(app).get('/api/posts?following=1').set(auth(a))).body.posts;
+    expect(feed.map((p) => p.text)).toEqual(['Hello from Chattogram']);
+    const prof = (await request(app).get(`/api/users/${far.user.id}/profile`).set(auth(a))).body.profile;
+    expect(prof).toMatchObject({ isFollowing: true, stats: { followers: 1, following: 0 } });
+    expect((await request(app).get(`/api/users/${far.user.id}/followers`).set(auth(near))).body.members.map((m) => m.id)).toEqual([a.user.id]);
+
+    await request(app).delete(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200);
+    expect((await request(app).get('/api/posts?following=1').set(auth(a))).body.posts).toHaveLength(0);
+  });
+});
+
 describe('messages', () => {
   it('keeps conversations private to their two members and tracks unread counts', async () => {
     const a = await member('a@example.com');
@@ -149,6 +175,19 @@ describe('messages', () => {
     expect(new Date(forA.seenAt) >= new Date(forA.messages[0].createdAt)).toBe(true);
     // b's own view reports a's reading, not b's
     expect((await request(app).get(`/api/conversations/${c.id}/messages`).set(auth(b))).body.seenAt).toBeNull();
+  });
+
+  it('shows the other member as typing until they send', async () => {
+    const a = await member('a@example.com');
+    const b = await member('b@example.com');
+    const c = (await request(app).post('/api/conversations').set(auth(a)).send({ userId: b.user.id })).body;
+    const view = async (u) => (await request(app).get(`/api/conversations/${c.id}/messages`).set(auth(u))).body.typing;
+    expect(await view(b)).toBe(false);
+    await request(app).post(`/api/conversations/${c.id}/typing`).set(auth(a)).expect(204);
+    expect(await view(b)).toBe(true);
+    expect(await view(a)).toBe(false); // you don't see yourself typing
+    await request(app).post(`/api/conversations/${c.id}/messages`).set(auth(a)).send({ body: 'Hi!' }).expect(201);
+    expect(await view(b)).toBe(false);
   });
 });
 

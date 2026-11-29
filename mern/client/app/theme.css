@@ -18,13 +18,13 @@
 
   --green-950: #0a1c14;
   --green-900: #10291f;
-  --green: #3f8f6b;
+  --green: #357d5d; /* fills with white text (4.95:1); text uses are lifted below */
   --green-600: #5aa883;
   --green-200: #2d4b3d;
   --green-100: #1d3329;
 
-  --brick: #d8694d;
-  --brick-700: #e58063;
+  --brick: #b44a30; /* fills with white text (5.3:1) */
+  --brick-700: #e58063; /* lighter: used as text on --brick-100 */
   --brick-100: #3a231c;
 
   --sun: #e9a93a;
@@ -36,6 +36,10 @@
   --danger: #e2685c;
   --danger-100: #3a1e1b;
   --ok: #5bbf86;
+
+  --react-green: #6fbf95;
+  --react-red: #f0788a;
+  --react-amber: #e0a63a;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -12px rgb(0 0 0 / 55%);
@@ -97,3 +101,35 @@
 /* Map tiles: dim them so the page doesn't glare; pins and overlays keep their colour */
 [data-theme='dark'] .leaflet-tile-pane { filter: brightness(0.78) contrast(1.05) saturate(0.85); }
 [data-theme='dark'] .leaflet-container { background: var(--paper-2); }
+
+/* Tinted chips used --green-900 text on --green-100, which is dark-on-dark here */
+[data-theme='dark'] .side-link.is-active,
+[data-theme='dark'] .fb-filters button.is-active,
+[data-theme='dark'] .area-pill-r,
+[data-theme='dark'] .onboard-steps .is-done,
+[data-theme='dark'] .picker-privacy,
+[data-theme='dark'] .all-clear,
+[data-theme='dark'] .alert-success,
+[data-theme='dark'] .badge-green { color: #9fd8b8; }
+[data-theme='dark'] .link:hover { color: #9fd8b8; }
+[data-theme='dark'] .link { color: #7cc29e; }
+
+/* Emergency banner: light red text on the dark red tint */
+[data-theme='dark'] .alert-banner { color: #f6b4ab; border-color: #6b322b; }
+[data-theme='dark'] .alert-banner.sev-critical { color: #fff; }
+
+/* Their chat bubbles and the typing bubble need to stand off the thread background */
+[data-theme='dark'] .bubble:not(.mine),
+[data-theme='dark'] .typing-dots { background: #29342f; }
+
+/* --green as a text colour is too dark on dark cards; these use a lighter green (7.3:1) */
+[data-theme='dark'] .tabbar a.is-active,
+[data-theme='dark'] .admin-tabs a.is-active,
+[data-theme='dark'] .tab-btn.is-active,
+[data-theme='dark'] .comment-actions button.is-on,
+[data-theme='dark'] .cbox-send,
+[data-theme='dark'] .map-pop a,
+[data-theme='dark'] .bell-all,
+[data-theme='dark'] .radius-value,
+[data-theme='dark'] .hero-title em { color: #6fbf95; }
+[data-theme='dark'] .date-chip span { background: #a8432c; }

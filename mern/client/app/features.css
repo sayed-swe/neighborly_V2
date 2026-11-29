@@ -29,7 +29,7 @@
 .item-line { display: flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 14px; }
 .item-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .date-chip { width: 56px; flex: none; border-radius: 12px; overflow: hidden; text-align: center; background: var(--surface); border: 1px solid var(--line); }
-.date-chip span { display: block; background: var(--brick); color: #fff; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 2px 0; }
+.date-chip span { display: block; background: var(--brick-700); color: #fff; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 2px 0; }
 .date-chip strong { display: block; font-family: var(--font-display); font-size: 24px; padding: 2px 0 4px; }
 .rsvp { display: flex; gap: 6px; }
 .state-select { display: grid; gap: 2px; }
@@ -146,6 +146,12 @@
 .bubble { max-width: 72%; width: fit-content; padding: 8px 14px; border-radius: 18px; background: var(--paper-2); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.mine { margin-left: auto; background: var(--green); color: #fff; }
 .bubble-receipt { text-align: right; margin: 2px 4px 0 0; }
+.typing { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.typing-dots { display: inline-flex; gap: 3px; padding: 8px 10px; border-radius: 14px; background: var(--paper-2); }
+.typing-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing-dot 1.2s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { animation-delay: .15s; }
+.typing-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 .thread-compose { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: flex-end; }
 .thread-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 11px 16px; border: 1px solid var(--line-strong); border-radius: 22px; background: var(--paper); font-size: 15px; outline: none; }
 .thread-compose textarea:focus { border-color: var(--green); box-shadow: var(--ring); }
@@ -210,7 +216,13 @@
 .profile-id { flex: 1; min-width: 220px; display: grid; gap: 4px; padding-top: 12px; }
 .profile-id h1 { font-size: clamp(24px, 3vw, 30px); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .profile-bio { color: var(--ink-2); }
-.profile-actions { padding-bottom: 4px; }
+.profile-actions { padding-bottom: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-follows { display: flex; gap: 16px; margin-top: 4px; color: var(--muted); }
+.profile-follows strong { color: var(--ink); }
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.people-list a { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: var(--r); text-decoration: none; }
+.people-list a:hover { background: var(--paper-2); }
+.people-list a > span { display: grid; }
 .profile-tabs { padding: 0 12px; border-top: 1px solid var(--line); border-bottom: 0; }
 .about { display: grid; grid-template-columns: 120px 1fr; gap: 10px 16px; margin: 0; }
 .about dt { color: var(--muted); font-weight: 600; font-size: 14px; }
@@ -227,3 +239,8 @@ p > svg, .small > svg, .tiny > svg, .lf-body span > svg { display: inline-block;
 .profile-main { align-items: flex-start; }
 .profile-main > .avatar { align-self: flex-start; margin-top: -48px; }
 .profile-actions { align-self: center; padding-top: 12px; }
+
+/* Map clusters: count in the middle, ring split by category colour */
+.nb-cluster span { display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: var(--ring); font-weight: 700; font-size: 13px; color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / 25%); cursor: pointer; position: relative; }
+.nb-cluster span::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); z-index: -1; }
+.nb-cluster span { isolation: isolate; }

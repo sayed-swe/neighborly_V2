@@ -19,6 +19,7 @@ const conversationSchema = new Schema(
     lastMessage: { text: String, sender: Schema.Types.ObjectId, at: Date },
     unread: { type: Map, of: Number, default: {} },
     readAt: { type: Map, of: Date, default: {} },
+    typingAt: { type: Map, of: Date, default: {} }, // last keystroke ping per member
   },
   { timestamps: true },
 );
@@ -35,6 +36,8 @@ const messageSchema = new Schema(
 );
 messageSchema.index({ conversation: 1, createdAt: -1, _id: -1 });
 export const Message = mongoose.model('Message', messageSchema);
+
+const TYPING_MS = 6000; // a ping counts as "typing" for this long
 
 const r = Router();
 r.use(authenticate, requireVerified);
@@ -98,6 +101,7 @@ r.get('/:id/messages', validate({ params: z.strictObject({ id: oid }), query: z.
   res.json({
     with: presentPerson(otherUser),
     seenAt: c.readAt?.get(String(other)) ?? null, // when the other member last read the thread
+    typing: Date.now() - (c.typingAt?.get(String(other))?.getTime() ?? 0) < TYPING_MS,
     messages: page.map((m) => ({ id: m._id, body: m.body, mine: m.sender.equals(req.user._id), createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` })),
     hasMore,
   });
@@ -112,8 +116,15 @@ r.post('/:id/messages', commentLimiter, validate({ params: z.strictObject({ id: 
   await Conversation.updateOne({ _id: c._id }, {
     lastMessage: { text: m.body.slice(0, 140), sender: req.user._id, at: m.createdAt },
     $inc: { [`unread.${other}`]: 1 },
+    $unset: { [`typingAt.${req.user._id}`]: 1 }, // sending ends "typing"
   });
   res.status(201).json({ message: { id: m._id, body: m.body, mine: true, createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` } });
+});
+
+r.post('/:id/typing', validate({ params: z.strictObject({ id: oid }) }), async (req, res) => {
+  const c = await loadConversation(req);
+  await Conversation.updateOne({ _id: c._id }, { $set: { [`typingAt.${req.user._id}`]: new Date() } });
+  res.status(204).end();
 });
 
 r.post('/:id/read', validate({ params: z.strictObject({ id: oid }) }), async (req, res) => {
