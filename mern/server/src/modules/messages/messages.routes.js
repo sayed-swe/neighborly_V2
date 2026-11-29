@@ -7,6 +7,7 @@ import { validate } from '../../middleware/validate.js';
 import { commentLimiter } from '../../middleware/security.js';
 import { errors } from '../../utils/AppError.js';
 import { clean } from '../../utils/profanity.js';
+import { hiddenIds, isBlockedBetween } from '../users/block.model.js';
 
 const { Schema } = mongoose;
 
@@ -52,7 +53,8 @@ async function loadConversation(req) {
 }
 
 r.get('/', async (req, res) => {
-  const rows = await Conversation.find({ members: req.user._id, 'lastMessage.at': { $exists: true } })
+  const hidden = await hiddenIds(req.user._id);
+  const rows = await Conversation.find({ members: { $eq: req.user._id, $nin: hidden }, 'lastMessage.at': { $exists: true } })
     .sort({ 'lastMessage.at': -1 }).limit(100).populate('members', 'name avatarUrl role location.areaName').lean();
   const me = String(req.user._id);
   res.json({
@@ -67,8 +69,9 @@ r.get('/', async (req, res) => {
 
 r.get('/unread-count', async (req, res) => {
   const me = String(req.user._id);
+  const hidden = await hiddenIds(req.user._id);
   const [agg] = await Conversation.aggregate([
-    { $match: { members: req.user._id } },
+    { $match: { members: { $eq: req.user._id, $nin: hidden } } },
     { $group: { _id: null, n: { $sum: { $ifNull: [`$unread.${me}`, 0] } } } },
   ]);
   res.json({ count: agg?.n ?? 0 });
@@ -80,6 +83,7 @@ r.post('/', validate({ body: z.strictObject({ userId: oid }) }), async (req, res
   if (!other || !other.emailVerified) throw errors.notFound('That member can’t be found.');
   if (other._id.equals(req.user._id)) throw errors.badRequest('You can’t message yourself.', 'SELF_MESSAGE');
   if (other.status === 'suspended') throw errors.badRequest('This member is not available.', 'UNAVAILABLE');
+  if (await isBlockedBetween(req.user._id, other._id)) throw errors.forbidden('You can’t message this member.', 'BLOCKED');
   const key = [String(req.user._id), String(other._id)].sort().join(':');
   const c = await Conversation.findOneAndUpdate({ key }, { $setOnInsert: { key, members: [req.user._id, other._id] } }, { upsert: true, returnDocument: 'after' });
   res.status(201).json({ id: c._id, with: presentPerson(other) });
@@ -112,6 +116,7 @@ r.post('/:id/messages', commentLimiter, validate({ params: z.strictObject({ id: 
   const other = c.members.find((m) => !m.equals(req.user._id));
   const otherUser = await User.findById(other).select('status');
   if (!otherUser || otherUser.status === 'suspended') throw errors.badRequest('This member is not available.', 'UNAVAILABLE');
+  if (await isBlockedBetween(req.user._id, other)) throw errors.forbidden('You can’t message this member.', 'BLOCKED');
   const m = await Message.create({ conversation: c._id, sender: req.user._id, body: req.body.body });
   await Conversation.updateOne({ _id: c._id }, {
     lastMessage: { text: m.body.slice(0, 140), sender: req.user._id, at: m.createdAt },

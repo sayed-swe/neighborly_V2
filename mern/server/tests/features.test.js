@@ -156,6 +156,9 @@ describe('following', () => {
 
     await request(app).delete(`/api/users/${far.user.id}/follow`).set(auth(a)).expect(200);
     expect((await request(app).get('/api/posts?following=1').set(auth(a))).body.posts).toHaveLength(0);
+  });
+});
+
 describe('lost & found alerts', () => {
   it('tells verified neighbours close by, not the poster or people far away', async () => {
     const owner = await member('owner@example.com');
@@ -170,6 +173,53 @@ describe('lost & found alerts', () => {
     expect(far).toBeTruthy();
     // other post types don't notify anyone
     expect((await post(owner, { category: 'news', text: 'Road 5 repaved' })).body.notified).toBeUndefined();
+  });
+});
+
+describe('blocking', () => {
+  it('hides posts and comments both ways, stops messages and notifications, and can be undone', async () => {
+    const me = await member('me@example.com');
+    const pest = await member('pest@example.com');
+    const mod = await member('mod@example.com', { role: 'moderator' });
+    const { body: { post: theirs } } = await post(pest, { text: 'Their post' });
+    const { body: { post: mine } } = await post(me, { text: 'My post' });
+    await request(app).post(`/api/posts/${mine.id}/comments`).set(auth(pest)).send({ text: 'Rude comment' }).expect(201);
+    const conv = (await request(app).post('/api/conversations').set(auth(pest)).send({ userId: me.user.id })).body;
+
+    expect((await request(app).put(`/api/users/${mod.user.id}/block`).set(auth(me))).status).toBe(400); // staff
+    await request(app).put(`/api/users/${pest.user.id}/block`).set(auth(me)).expect(200);
+
+    const feed = async (u) => (await request(app).get('/api/posts').set(auth(u))).body.posts.map((p) => p.text);
+    expect(await feed(me)).toEqual(['My post']);
+    expect(await feed(pest)).toEqual(['Their post']); // works both ways
+    expect((await request(app).get(`/api/posts/${mine.id}/comments`).set(auth(me))).body.comments).toHaveLength(0);
+    expect((await request(app).get(`/api/users/${me.user.id}/profile`).set(auth(pest))).status).toBe(404);
+    expect((await request(app).get(`/api/users/${pest.user.id}/profile`).set(auth(me))).body.profile.blockedByMe).toBe(true);
+    expect((await request(app).post(`/api/conversations/${conv.id}/messages`).set(auth(pest)).send({ body: 'hey' })).body.error.code).toBe('BLOCKED');
+    expect((await request(app).post('/api/conversations').set(auth(me)).send({ userId: pest.user.id })).status).toBe(403);
+
+    const before = await Notification.countDocuments({ user: me.user.id });
+    await request(app).put(`/api/posts/${mine.id}/reaction`).set(auth(pest)).send({ type: 'like' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await Notification.countDocuments({ user: me.user.id })).toBe(before);
+    expect((await request(app).get('/api/users/me/blocked').set(auth(me))).body.members.map((m) => m.id)).toEqual([pest.user.id]);
+
+    await request(app).delete(`/api/users/${pest.user.id}/block`).set(auth(me)).expect(200);
+    expect(await feed(me)).toHaveLength(2);
+  });
+});
+
+describe('following and blocking together', () => {
+  it('blocking ends following both ways and stops new follows', async () => {
+    const a = await member('a@example.com');
+    const b = await member('b@example.com');
+    await request(app).put(`/api/users/${b.user.id}/follow`).set(auth(a)).expect(200);
+    await request(app).put(`/api/users/${a.user.id}/follow`).set(auth(b)).expect(200);
+    await request(app).put(`/api/users/${b.user.id}/block`).set(auth(a)).expect(200);
+    const prof = (await request(app).get(`/api/users/${b.user.id}/profile`).set(auth(a))).body.profile;
+    expect(prof).toMatchObject({ isFollowing: false, blockedByMe: true, stats: { followers: 0, following: 0 } });
+    expect((await request(app).put(`/api/users/${a.user.id}/follow`).set(auth(b))).body.error.code).toBe('BLOCKED');
+    expect((await request(app).get('/api/posts?following=1').set(auth(a))).body.posts).toHaveLength(0);
   });
 });
 

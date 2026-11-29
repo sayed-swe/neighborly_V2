@@ -1,6 +1,6 @@
 .auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
 .auth-main { display: flex; flex-direction: column; padding: 28px clamp(16px, 5vw, 64px); }
-.auth-top { margin-bottom: 24px; }
+.auth-top { margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .auth-form { width: 100%; max-width: 440px; margin: auto; padding: 24px 0 40px; display: grid; gap: 18px; }
 .auth-foot { text-align: center; }
 .auth-heading h1 { font-size: clamp(30px, 4vw, 38px); font-weight: 540; margin-bottom: 8px; }

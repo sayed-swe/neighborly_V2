@@ -16,6 +16,7 @@ import { imageExists, isImageUrl } from '../uploads/storage.js';
 import { exportLimiter, commentLimiter } from '../../middleware/security.js';
 import { Follow } from './follow.model.js';
 import { notify } from '../notifications/notify.js';
+import { Block, isBlockedBetween } from './block.model.js';
 import { Post, Comment, Reaction, Report, Rsvp, HelpOffer } from '../posts/models.js';
 import { Service, Review, ServiceRequest } from '../services/models.js';
 import { Message } from '../messages/messages.routes.js';
@@ -27,6 +28,7 @@ r.use(authenticate, requireVerified);
 const profileSchema = z.strictObject({
   name: name.optional(),
   bio: clean(z.string().trim().max(280)).optional(),
+  lang: z.enum(['en', 'bn']).optional(),
   provider: z
     .strictObject({
       businessName: z.string().trim().min(2).max(80),
@@ -99,10 +101,37 @@ r.get('/me/nearby-count', async (req, res) => {
   res.json({ count, radiusKm: me.location.radiusKm });
 });
 
+/* ---------------- blocking ---------------- */
+r.get('/me/blocked', async (req, res) => {
+  const rows = await Block.find({ blocker: req.user._id }).sort({ createdAt: -1 }).populate('blocked', 'name avatarUrl role location.areaName').lean();
+  res.json({ members: rows.filter((x) => x.blocked).map((x) => ({ id: x.blocked._id, name: x.blocked.name, avatarUrl: x.blocked.avatarUrl, areaName: x.blocked.location?.areaName, blockedAt: x.createdAt })) });
+});
+
+const memberParams = validate({ params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id') }) });
+
+r.put('/:id/block', memberParams, async (req, res) => {
+  const target = await User.findById(req.valid.params.id).select('_id role');
+  if (!target) throw errors.notFound('Member not found');
+  if (target._id.equals(req.user._id)) throw errors.badRequest('You can’t block yourself.', 'SELF_BLOCK');
+  if (['moderator', 'admin'].includes(target.role)) throw errors.badRequest('Moderators and admins can’t be blocked. Report a problem instead.', 'CANT_BLOCK_STAFF');
+  await Block.updateOne({ blocker: req.user._id, blocked: target._id }, { $setOnInsert: { blocker: req.user._id, blocked: target._id } }, { upsert: true });
+  await Follow.deleteMany({ $or: [{ follower: req.user._id, following: target._id }, { follower: target._id, following: req.user._id }] });
+  res.json({ blocked: true });
+});
+
+r.delete('/:id/block', memberParams, async (req, res) => {
+  await Block.deleteOne({ blocker: req.user._id, blocked: req.valid.params.id });
+  res.json({ blocked: false });
+});
+
 /** Public profile: what other members may see. Never the email or the exact home. */
 r.get('/:id/profile', validate({ params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/, 'Invalid id') }) }), async (req, res) => {
   const u = await User.findOne({ _id: req.valid.params.id, emailVerified: true }).lean();
   if (!u) throw errors.notFound('Member not found');
+  const [blockedByMe, blockedMe] = await Promise.all([
+    Block.exists({ blocker: req.user._id, blocked: u._id }), Block.exists({ blocker: u._id, blocked: req.user._id }),
+  ]);
+  if (blockedMe) throw errors.notFound('Member not found'); // to them, you simply aren't there
   const { Post } = await import('../posts/models.js');
   const { Service } = await import('../services/models.js');
   const [posts, services, followers, following, isFollowing] = await Promise.all([
@@ -118,6 +147,7 @@ r.get('/:id/profile', validate({ params: z.strictObject({ id: z.string().regex(/
       joinedAt: u.createdAt, suspended: u.status === 'suspended',
       provider: u.role === 'provider' ? { businessName: u.provider?.businessName, category: u.provider?.category, description: u.provider?.description } : undefined,
       stats: { posts, services, followers, following }, isMe: String(u._id) === String(req.user._id), isFollowing: Boolean(isFollowing),
+      blockedByMe: Boolean(blockedByMe), canBlock: !['moderator', 'admin'].includes(u.role),
     },
   });
 });
@@ -129,6 +159,7 @@ r.put('/:id/follow', commentLimiter, validate({ params: memberId }), async (req,
   const target = await User.findOne({ _id: req.valid.params.id, emailVerified: true, status: 'active' }).select('_id');
   if (!target) throw errors.notFound('Member not found');
   if (target._id.equals(req.user._id)) throw errors.badRequest('You can’t follow yourself.', 'SELF_FOLLOW');
+  if (await isBlockedBetween(req.user._id, target._id)) throw errors.forbidden('You can’t follow this member.', 'BLOCKED');
   const r0 = await Follow.updateOne({ follower: req.user._id, following: target._id }, { $setOnInsert: { follower: req.user._id, following: target._id } }, { upsert: true });
   if (r0.upsertedCount) {
     notify({ user: target._id, actor: req.user._id, type: 'follow', ref: req.user._id, link: `/u/${req.user._id}`, dedupe: true, message: `${req.user.name} started following you` });

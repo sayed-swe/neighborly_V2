@@ -93,6 +93,12 @@ const bn = {
   'Nothing from people you follow yet': 'যাদের অনুসরণ করছেন তাদের কোনো পোস্ট এখনো নেই',
   'Follow neighbours from their profile to see their posts here, wherever they are.': 'প্রতিবেশীদের প্রোফাইল থেকে অনুসরণ করুন, তারা যেখানেই থাকুন তাদের পোস্ট এখানে দেখবেন।',
 
+  'Blocked members': 'ব্লক করা সদস্য',
+  'You don’t see each other’s posts or comments, they can’t message you, and you get no notifications from them. They aren’t told.': 'আপনারা একে অপরের পোস্ট বা কমেন্ট দেখবেন না, তারা আপনাকে মেসেজ করতে পারবে না, আর তাদের থেকে কোনো নোটিফিকেশন পাবেন না। তাদের জানানো হয় না।',
+  'You haven’t blocked anyone.': 'আপনি কাউকে ব্লক করেননি।',
+  Unblock: 'আনব্লক',
+  '{name} is unblocked': '{name} আনব্লক হয়েছে',
+
   // Time
   'just now': 'এইমাত্র',
 
@@ -149,7 +155,7 @@ const bn = {
   Dark: 'ডার্ক',
   'System follows your device’s light or dark setting. Saved on this device only.': 'সিস্টেম মানে আপনার ডিভাইসের লাইট বা ডার্ক সেটিং অনুসরণ করবে। শুধু এই ডিভাইসে সংরক্ষিত থাকে।',
   Language: 'ভাষা',
-  'Menus, the feed and settings are translated; the rest of the app is still in English.': 'মেনু, ফিড ও সেটিংস অনুবাদ করা হয়েছে; অ্যাপের বাকি অংশ এখনো ইংরেজিতে।',
+  'Menus, sign-in, the feed and settings are translated; the rest of the app is still in English.': 'মেনু, সাইন-ইন, ফিড ও সেটিংস অনুবাদ করা হয়েছে; অ্যাপের বাকি অংশ এখনো ইংরেজিতে।',
   'Download your data': 'আপনার তথ্য ডাউনলোড করুন',
   'Download my data': 'আমার তথ্য ডাউনলোড করুন',
   'Your data is downloading': 'আপনার তথ্য ডাউনলোড হচ্ছে',

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BadgeCheck, CalendarDays, MapPin, Pencil, UserCheck, UserPlus, UserX } from 'lucide-react';
+import { Ban, BadgeCheck, CalendarDays, MapPin, Pencil, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/permissions';
 import { label } from '@/lib/categories';
@@ -73,6 +73,22 @@ function People({ id, kind, onClose }) {
   );
 }
 
+function BlockButton({ p, onChange }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function toggle() {
+    if (!p.blockedByMe && !window.confirm(`Block ${p.name}? You won’t see each other’s posts or comments, they can’t message you, and you won’t get notifications from them. They aren’t told.`)) return;
+    setBusy(true);
+    try {
+      const { data } = p.blockedByMe ? await api.delete(`/users/${p.id}/block`) : await api.put(`/users/${p.id}/block`);
+      onChange(data.blocked);
+      toast(data.blocked ? `${p.name} is blocked` : `${p.name} is unblocked`);
+    } catch (e) { toast(parseError(e).message, 'error'); }
+    setBusy(false);
+  }
+  return <Button className="btn btn-ghost btn-sm" loading={busy} onClick={toggle}><Ban size={15} /> {p.blockedByMe ? 'Unblock' : 'Block'}</Button>;
+}
+
 export default function Profile() {
   const { id } = useParams();
   const [p, setP] = useState(null);
@@ -104,10 +120,11 @@ export default function Profile() {
             </p>
           </div>
           <div className="profile-actions">
-            {p.isMe ? <Link href="/settings?tab=profile" className="btn btn-sm"><Pencil size={15} /> Edit profile</Link> : !p.suspended && (
+            {p.isMe ? <Link href="/settings?tab=profile" className="btn btn-sm"><Pencil size={15} /> Edit profile</Link> : (
               <>
-                <FollowButton p={p} onChange={({ isFollowing, followers }) => setP((cur) => ({ ...cur, isFollowing, stats: { ...cur.stats, followers } }))} />
-                <MessageButton userId={p.id} />
+                {!p.suspended && !p.blockedByMe && <FollowButton p={p} onChange={({ isFollowing, followers }) => setP((cur) => ({ ...cur, isFollowing, stats: { ...cur.stats, followers } }))} />}
+                {!p.suspended && !p.blockedByMe && <MessageButton userId={p.id} />}
+                {p.canBlock && <BlockButton p={p} onChange={(blocked) => setP((cur) => ({ ...cur, blockedByMe: blocked, ...(blocked && cur.isFollowing && { isFollowing: false, stats: { ...cur.stats, followers: cur.stats.followers - 1 } }) }))} />}
               </>
             )}
           </div>
@@ -118,7 +135,8 @@ export default function Profile() {
         </nav>
       </section>
       {people && <People id={p.id} kind={people} onClose={() => setPeople(null)} />}
-      {tab === 'posts' && <Posts id={p.id} />}
+      {p.blockedByMe && <Alert kind="info">You blocked {p.name}. You won’t see their posts or comments, and they can’t message you.</Alert>}
+      {tab === 'posts' && !p.blockedByMe && <Posts id={p.id} />}
       {tab === 'services' && <Services isMe={p.isMe} />}
       {tab === 'about' && (
         <section className="card card-pad">

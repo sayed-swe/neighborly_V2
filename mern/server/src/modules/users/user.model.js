@@ -30,6 +30,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ROLES, default: 'resident', index: true },
     status: { type: String, enum: ['active', 'suspended'], default: 'active', index: true },
     bio: { type: String, trim: true, maxlength: 280, default: '' },
+    lang: { type: String, enum: ['en', 'bn'], default: 'en' }, // language for emails
     avatarUrl: { type: String, maxlength: 500 },
 
     // Sign-in methods. Google-created accounts have no password until they set one via reset.

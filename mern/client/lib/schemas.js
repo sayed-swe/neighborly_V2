@@ -28,7 +28,7 @@ export function safeNext(next, fallback = '/home') {
 
 /** 0–4 strength score with a hint, no heavy dependency. */
 export function passwordStrength(pw = '') {
-  if (!pw) return { score: 0, label: '', hint: '' };
+  if (!pw) return { score: 0, label: '', hint: '', more: 0 };
   let score = 0;
   if (pw.length >= 10) score++;
   if (pw.length >= 14) score++;
@@ -37,5 +37,5 @@ export function passwordStrength(pw = '') {
   if (/^(.)\1+$/.test(pw) || /^(password|qwerty|123456|abc123)/i.test(pw)) score = 0;
   const labels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
   const hint = pw.length < 10 ? `${10 - pw.length} more character${pw.length === 9 ? '' : 's'}` : score < 3 ? 'Mix upper/lower case, numbers and symbols' : 'Nice';
-  return { score: Math.min(score, 4), label: labels[Math.min(score, 4)], hint };
+  return { score: Math.min(score, 4), label: labels[Math.min(score, 4)], hint, more: Math.max(0, 10 - pw.length) };
 }
