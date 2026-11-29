@@ -23,6 +23,28 @@ function Kpi({ icon: Icon, label, value, sub, href, tone }) {
   return href ? <Link href={href} className="kpi card kpi-link">{body}</Link> : <div className="kpi card">{body}</div>;
 }
 
+const hrs = (h) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h * 10) / 10} h` : `${Math.round(h / 24)} days`);
+
+/** Share of reports handled within 24 hours (last 30 days): the moderation target. */
+function ModerationSpeed({ m }) {
+  const tone = m.pctWithin24h === null ? '' : m.pctWithin24h >= 90 ? 'is-good' : m.pctWithin24h < 60 ? 'is-bad' : '';
+  return (
+    <section className="card card-pad mod-speed">
+      <h3 className="card-title">Reports handled within 24 h</h3>
+      {m.handled === 0 ? <p className="small muted">No reports handled in the last 30 days.</p> : (
+        <>
+          <strong className={`mod-speed-big ${tone}`}>{m.pctWithin24h}%</strong>
+          <p className="small muted">{m.within24h} of {m.handled} handled in the last 30 days. Target: 90%.</p>
+        </>
+      )}
+      <dl>
+        <dt>Typical time to handle</dt><dd>{m.medianHours === null ? '–' : hrs(m.medianHours)}</dd>
+        <dt>Oldest open report</dt><dd className={m.oldestOpenHours > 24 ? 'is-late' : ''}>{m.oldestOpenHours === null ? 'None open' : `waiting ${hrs(m.oldestOpenHours)}`}</dd>
+      </dl>
+    </section>
+  );
+}
+
 export default function Overview() {
   const { user } = useAuth();
   const router = useRouter();
@@ -52,10 +74,15 @@ export default function Overview() {
         <Kpi icon={Flag} label="Open reports" value={t.openReports} sub={t.openReports ? 'Needs review' : 'All clear'} href="/admin/reports" tone={t.openReports ? 'is-alert' : ''} />
       </div>
 
-      <div className="chart-grid">
+      <div className="charts-row">
         <ColumnChart title="New members" noun="members" data={data.series.signups} />
         <ColumnChart title="Posts" noun="posts" data={data.series.posts} />
         <ColumnChart title="Comments" noun="comments" data={data.series.comments} />
+      </div>
+
+      <div className="mod-row">
+        <ModerationSpeed m={data.moderation} />
+        <ColumnChart title="Reports filed" noun="reports" data={data.moderation.filed} />
       </div>
 
       <div className="admin-cols">
