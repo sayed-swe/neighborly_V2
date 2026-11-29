@@ -391,6 +391,12 @@ function NotificationsTab() {
 /* ---------------- Appearance ---------------- */
 function AppearanceTab() {
   const { t, lang, setLang } = useLang();
+  const { setUser } = useAuth();
+  // Also saved on the account, so emails arrive in the same language
+  function chooseLang(v) {
+    setLang(v);
+    api.patch('/users/me', { lang: v }).then(({ data }) => setUser(data.user)).catch(() => {});
+  }
   const [pref, setPref] = useState('system');
   useEffect(() => setPref(getThemePref()), []); // localStorage is only readable after mount
 
@@ -406,7 +412,7 @@ function AppearanceTab() {
       <p className="small muted" style={{ marginBottom: 16 }}>{t('Menus, sign-in, the feed and settings are translated; the rest of the app is still in English.')}</p>
       <div className="seg" role="radiogroup" aria-label={t('Language')}>
         {LANGUAGES.map(([v, l]) => (
-          <button key={v} type="button" role="radio" lang={v} aria-checked={lang === v} className={lang === v ? 'is-active' : ''} onClick={() => setLang(v)}>{l}</button>
+          <button key={v} type="button" role="radio" lang={v} aria-checked={lang === v} className={lang === v ? 'is-active' : ''} onClick={() => chooseLang(v)}>{l}</button>
         ))}
       </div>
     </section>

@@ -46,7 +46,7 @@ async function signIn(req, res, user, status = 200) {
 const GENERIC_REGISTER = { message: 'Check your inbox for a link to confirm your email.' };
 
 export async function register(req, res) {
-  const { name, email, password, role, businessName, serviceCategory } = req.body;
+  const { name, email, password, role, businessName, serviceCategory, lang } = req.body;
   await assertNotPwned(password);
   const existing = await User.findOne({ email });
   if (existing) {
@@ -59,6 +59,7 @@ export async function register(req, res) {
   }
 
   const user = new User({
+    lang,
     name,
     email,
     role,
@@ -128,8 +129,7 @@ export async function login(req, res) {
   const newDevice = await isNewDevice(user, req);
   await signIn(req, res, user);
   if (newDevice) {
-    const when = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
-    emails.newSignIn(user, { device: describeDevice(req.get('user-agent')), ip: req.ip, when: `${when} (Dhaka time)`, url: clientUrl('/settings') }).catch(() => {});
+    emails.newSignIn(user, { device: describeDevice(req.get('user-agent')), ip: req.ip, at: new Date(), url: clientUrl('/settings') }).catch(() => {});
   }
 }
 

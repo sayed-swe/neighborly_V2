@@ -111,3 +111,30 @@ describe('download my data', () => {
     expect((await request(app).get('/api/users/me/export')).status).toBe(401);
   });
 });
+
+describe('emails in the member’s language', () => {
+  const auth = (u) => ({ Authorization: `Bearer ${u.accessToken}` });
+  const signUp = (email, lang) => request(app).post('/api/auth/register')
+    .send({ name: 'Nusrat Jahan', email, password: 'a-long-passphrase-42', acceptTerms: true, ...(lang && { lang }) });
+
+  it('sends the confirmation email in the language they signed up in', async () => {
+    await signUp('bn@example.com', 'bn').expect(201);
+    const bn = outbox.at(-1);
+    expect(bn.to).toBe('bn@example.com');
+    expect(bn.subject).toBe('Neighborly-র জন্য আপনার ইমেইল নিশ্চিত করুন');
+    expect(bn.html).toContain('lang="bn"');
+    expect(bn.html).toContain('ইমেইল নিশ্চিত করুন');
+
+    await signUp('en@example.com').expect(201);
+    expect(outbox.at(-1).subject).toBe('Confirm your email for Neighborly');
+    expect((await signUp('x@example.com', 'fr')).status).toBe(422);
+  });
+
+  it('follows a language change in settings for later emails', async () => {
+    const u = await createVerifiedUser({ email: 'me@example.com', name: 'Me Test' });
+    const res = await request(app).patch('/api/users/me').set(auth(u)).send({ lang: 'bn' }).expect(200);
+    expect(res.body.user.lang).toBe('bn');
+    await request(app).post('/api/auth/forgot-password').send({ email: 'me@example.com' }).expect(200);
+    expect(outbox.at(-1).subject).toBe('আপনার Neighborly পাসওয়ার্ড রিসেট করুন');
+  });
+});

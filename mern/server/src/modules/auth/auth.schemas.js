@@ -29,6 +29,7 @@ export const registerSchema = z
     businessName: z.string().trim().min(2).max(80).optional(),
     serviceCategory: z.enum(SERVICE_CATEGORIES).optional(),
     acceptTerms: z.literal(true, { error: 'You must accept the terms' }),
+    lang: z.enum(['en', 'bn']).default('en'), // the language they signed up in: used for emails
   })
   .superRefine((v, ctx) => {
     if (v.role === 'provider') {

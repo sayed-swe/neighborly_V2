@@ -25,6 +25,7 @@ r.use(authenticate, requireVerified);
 const profileSchema = z.strictObject({
   name: name.optional(),
   bio: clean(z.string().trim().max(280)).optional(),
+  lang: z.enum(['en', 'bn']).optional(),
   provider: z
     .strictObject({
       businessName: z.string().trim().min(2).max(80),
