@@ -42,6 +42,8 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
   const [listing, setListing] = useState({ kind: 'sell', condition: '' });
   const [lost, setLost] = useState({ kind: 'lost', place: '', date: '' });
   const [event, setEvent] = useState({ startsAt: '', endsAt: '', place: '', capacity: '' });
+  const [contact, setContact] = useState({ phone: '', email: '' }); // optional, Buy & Sell and Lost & Found only
+  const hasContact = category === 'sale' || category === 'lost-found';
   const [fieldErrors, setFieldErrors] = useState({});
   const typed = ['sale', 'lost-found', 'event'].includes(category);
   const [images, setImages] = useState([]); // { url, uploading?, error? }
@@ -82,6 +84,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
         if (listing.kind === 'free') body.price = 0;
         else if (price !== '' && listing.kind !== 'wanted') body.price = Number(price);
       }
+      if (hasContact && (contact.phone.trim() || contact.email.trim())) body.contact = { phone: contact.phone.trim(), email: contact.email.trim() };
       if (category === 'lost-found') body.lost = { kind: lost.kind, place: lost.place.trim(), ...(lost.date && { date: new Date(lost.date).toISOString() }) };
       if (category === 'event') {
         body.event = {
@@ -156,6 +159,23 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
                   <input id="lf-date" className="input" type="date" max={new Date().toISOString().slice(0, 10)} value={lost.date} onChange={(e) => setLost({ ...lost, date: e.target.value })} /></div>
               </div>
             </>
+          )}
+
+          {hasContact && (
+            <fieldset className="contact-fields">
+              <legend className="label">Contact <span className="tiny muted">optional</span></legend>
+              <p className="tiny muted">Shown on this post to signed-in neighbours, so they can call or email you. Leave blank to use Neighborly messages only.</p>
+              <div className="field-row" style={{ marginTop: 0 }}>
+                <div className="field"><label className="label" htmlFor="ct-phone">Phone number</label>
+                  <input id="ct-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                    placeholder="e.g. 01712-345678" aria-invalid={fieldErrors['contact.phone'] ? 'true' : undefined} aria-describedby={fieldErrors['contact.phone'] ? 'ct-phone-err' : undefined} />
+                  {fieldErrors['contact.phone'] && <p className="field-error" id="ct-phone-err">{fieldErrors['contact.phone']}</p>}</div>
+                <div className="field"><label className="label" htmlFor="ct-email">Email address</label>
+                  <input id="ct-email" className="input" type="email" inputMode="email" autoComplete="email" maxLength={254} value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                    placeholder="you@example.com" aria-invalid={fieldErrors['contact.email'] ? 'true' : undefined} aria-describedby={fieldErrors['contact.email'] ? 'ct-email-err' : undefined} />
+                  {fieldErrors['contact.email'] && <p className="field-error" id="ct-email-err">{fieldErrors['contact.email']}</p>}</div>
+              </div>
+            </fieldset>
           )}
 
           {category === 'event' && (
