@@ -7,6 +7,7 @@ import { timeAgo } from '@/lib/format';
 import { Alert, Avatar, Spinner } from '@/components/ui';
 import PageHeader from '@/components/PageHeader';
 import ComposerModal from '@/components/feed/Composer';
+import { ContactLinks } from '@/components/feed/ItemDetails';
 
 export default function LostFound() {
   const [kind, setKind] = useState('');
@@ -32,18 +33,19 @@ export default function LostFound() {
       ) : (
         <div className="lf-list">
           {items.map((p) => (
-            <Link key={p.id} href={`/post/${p.id}`} className={`lf card ${p.lost?.status === 'reunited' ? 'is-done' : ''}`}>
+            <article key={p.id} className={`lf card ${p.lost?.status === 'reunited' ? 'is-done' : ''}`}>
               <div className="lf-img">{p.images[0] ? <img src={p.images[0]} alt="" loading="lazy" /> : <PackageSearch size={26} />}</div>
               <div className="lf-body">
                 <div className="item-tags">
                   <span className={`badge ${p.lost?.kind === 'lost' ? 'badge-brick' : 'badge-green'}`}>{p.lost?.kind === 'lost' ? 'Lost' : 'Found'}</span>
                   {p.lost?.status === 'reunited' && <span className="badge badge-sky"><Check size={12} /> Reunited</span>}
                 </div>
-                <strong>{p.title || p.text}</strong>
+                <Link href={`/post/${p.id}`} className="card-link"><strong>{p.title || p.text}</strong></Link>
                 {p.lost?.place && <span className="small muted"><MapPin size={13} style={{ verticalAlign: '-2px' }} /> {p.lost.place}{p.lost.date ? ` · ${new Date(p.lost.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}</span>}
                 <span className="tiny muted lf-by"><Avatar user={p.author} size={18} /> {p.author.name} · {timeAgo(p.createdAt)}{p.distanceKm != null ? ` · ${p.distanceKm} km` : ''}</span>
+                {p.lost?.status !== 'reunited' && <ContactLinks contact={p.contact} name={p.author.name} />}
               </div>
-            </Link>
+            </article>
           ))}
         </div>
       )}
