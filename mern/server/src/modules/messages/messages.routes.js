@@ -7,6 +7,7 @@ import { validate } from '../../middleware/validate.js';
 import { commentLimiter } from '../../middleware/security.js';
 import { errors } from '../../utils/AppError.js';
 import { clean } from '../../utils/profanity.js';
+import { imageExists, isImageUrl } from '../uploads/storage.js';
 import { hiddenIds, isBlockedBetween } from '../users/block.model.js';
 
 const { Schema } = mongoose;
@@ -31,7 +32,8 @@ const messageSchema = new Schema(
   {
     conversation: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true },
     sender: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    body: { type: String, trim: true, required: true, minlength: 1, maxlength: 2000 },
+    body: { type: String, trim: true, maxlength: 2000, default: '' },
+    image: { type: String, maxlength: 300 }, // an uploaded photo (/api/uploads/… or our Cloudinary folder)
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
@@ -106,24 +108,30 @@ r.get('/:id/messages', validate({ params: z.strictObject({ id: oid }), query: z.
     with: presentPerson(otherUser),
     seenAt: c.readAt?.get(String(other)) ?? null, // when the other member last read the thread
     typing: Date.now() - (c.typingAt?.get(String(other))?.getTime() ?? 0) < TYPING_MS,
-    messages: page.map((m) => ({ id: m._id, body: m.body, mine: m.sender.equals(req.user._id), createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` })),
+    messages: page.map((m) => ({ id: m._id, body: m.body, image: m.image, mine: m.sender.equals(req.user._id), createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` })),
     hasMore,
   });
 });
 
-r.post('/:id/messages', commentLimiter, validate({ params: z.strictObject({ id: oid }), body: z.strictObject({ body: clean(z.string().trim().min(1, 'Write a message').max(2000)) }) }), async (req, res) => {
+const messageBody = z.strictObject({
+  body: clean(z.string().trim().max(2000)).default(''),
+  image: z.string().max(300).refine((u) => isImageUrl(u), 'Invalid image').optional(),
+}).refine((v) => v.body || v.image, { path: ['body'], message: 'Write a message or add a photo' });
+
+r.post('/:id/messages', commentLimiter, validate({ params: z.strictObject({ id: oid }), body: messageBody }), async (req, res) => {
   const c = await loadConversation(req);
   const other = c.members.find((m) => !m.equals(req.user._id));
   const otherUser = await User.findById(other).select('status');
   if (!otherUser || otherUser.status === 'suspended') throw errors.badRequest('This member is not available.', 'UNAVAILABLE');
   if (await isBlockedBetween(req.user._id, other)) throw errors.forbidden('You can’t message this member.', 'BLOCKED');
-  const m = await Message.create({ conversation: c._id, sender: req.user._id, body: req.body.body });
+  if (req.body.image && !(await imageExists(req.body.image))) throw errors.badRequest('That photo is no longer available. Send it again.', 'BAD_IMAGE');
+  const m = await Message.create({ conversation: c._id, sender: req.user._id, body: req.body.body, image: req.body.image });
   await Conversation.updateOne({ _id: c._id }, {
-    lastMessage: { text: m.body.slice(0, 140), sender: req.user._id, at: m.createdAt },
+    lastMessage: { text: m.body ? m.body.slice(0, 140) : '📷 Photo', sender: req.user._id, at: m.createdAt },
     $inc: { [`unread.${other}`]: 1 },
     $unset: { [`typingAt.${req.user._id}`]: 1 }, // sending ends "typing"
   });
-  res.status(201).json({ message: { id: m._id, body: m.body, mine: true, createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` } });
+  res.status(201).json({ message: { id: m._id, body: m.body, image: m.image, mine: true, createdAt: m.createdAt, cursor: `${m.createdAt.getTime()}_${m._id}` } });
 });
 
 r.post('/:id/typing', validate({ params: z.strictObject({ id: oid }) }), async (req, res) => {
