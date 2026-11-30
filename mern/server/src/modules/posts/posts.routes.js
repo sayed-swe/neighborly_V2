@@ -69,6 +69,7 @@ async function presentPosts(docs, viewer) {
     text: d.text, title: d.title, category: d.category, price: d.price, images: d.images ?? [],
     ...(d.category === 'sale' && d.listing?.kind && { listing: d.listing }),
     ...(d.category === 'lost-found' && d.lost?.kind && { lost: d.lost }),
+    ...(CONTACT_CATEGORIES.includes(d.category) && (d.contact?.phone || d.contact?.email) && { contact: { phone: d.contact.phone, email: d.contact.email } }),
     ...(d.category === 'event' && d.event?.startsAt && { event: { startsAt: d.event.startsAt, endsAt: d.event.endsAt, place: d.event.place, capacity: d.event.capacity, going: d.event.going ?? 0, interested: d.event.interested ?? 0 } }),
     ...(d.category === 'help' && d.help?.status && { help: { status: d.help.status, offers: d.help.offers ?? 0 } }),
     areaName: d.areaName,
@@ -129,7 +130,18 @@ async function loadVisiblePost(req, { allowOwnHidden = true } = {}) {
 const text = clean(z.string().trim().max(2000, 'Keep posts under 2,000 characters').transform((v) => v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')));
 const images = z.array(z.string().refine((u) => isImageUrl(u), 'Invalid image')).max(4, 'Up to 4 photos');
 
+/** Phone: digits with an optional leading +, spaces or dashes; stored as "+8801712345678" or "01712345678". */
+const phone = z.string().trim().max(24)
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid phone number, e.g. 01712-345678');
+const contact = z.strictObject({
+  phone: z.union([phone, z.literal('')]).optional(),
+  email: z.union([z.string().trim().toLowerCase().email('Enter a valid email address').max(254), z.literal('')]).optional(),
+}).transform(({ phone: p, email: e }) => ({ ...(p && { phone: p }), ...(e && { email: e }) }));
+const CONTACT_CATEGORIES = ['sale', 'lost-found'];
+
 const typedFields = {
+  contact: contact.optional(),
   title: clean(z.string().trim().min(2, 'Add a short title').max(150)).optional(),
   listing: z.strictObject({ kind: z.enum(LISTING_TYPES).default('sell'), condition: z.enum(CONDITIONS).optional() }).optional(),
   lost: z.strictObject({ kind: z.enum(LF_TYPES), place: clean(z.string().trim().min(2, 'Where was it?').max(200)), date: z.coerce.date().optional() }).optional(),
@@ -159,6 +171,7 @@ const createSchema = z.strictObject({
   if (v.event && v.category !== 'event') issue('event', 'Only for events');
   if (v.event && v.event.startsAt < new Date(Date.now() - 3600e3)) issue('event', 'The event must start in the future');
   if (v.event?.endsAt && v.event.endsAt <= v.event.startsAt) issue('event', 'The end time must be after the start');
+  if (v.contact && Object.keys(v.contact).length && !CONTACT_CATEGORIES.includes(v.category)) issue('contact', 'Contact details are only for Buy & Sell and Lost & Found posts');
 });
 
 /* ------------------------------- feed -------------------------------- */
@@ -270,17 +283,23 @@ const editSchema = z.strictObject({
   title: clean(z.string().trim().min(2).max(150)).optional(),
   category: z.enum(CATEGORIES).optional(),
   price: z.number().min(0).max(1e8).nullable().optional(),
+  contact: contact.optional(), // {} removes it
 });
 
 postsRouter.patch('/:id', validate({ params: idParams, body: editSchema }), async (req, res) => {
   const post = await loadVisiblePost(req);
   if (!post.author.equals(req.user._id) || post.sharedFrom) throw errors.forbidden('You can only edit your own posts.');
-  const { text: t, title, category, price } = req.body;
+  const { text: t, title, category, price, contact: c } = req.body;
   if (t !== undefined) post.text = t;
   if (title !== undefined) post.title = title;
   if (category) post.category = category;
   if (price !== undefined) post.price = price ?? undefined;
   if (post.category !== 'sale') post.price = undefined;
+  if (c !== undefined) {
+    if (Object.keys(c).length && !CONTACT_CATEGORIES.includes(post.category)) throw errors.badRequest('Contact details are only for Buy & Sell and Lost & Found posts.', 'VALIDATION_ERROR', { fields: { contact: 'Not for this kind of post' } });
+    post.contact = Object.keys(c).length ? c : undefined;
+  }
+  if (!CONTACT_CATEGORIES.includes(post.category)) post.contact = undefined;
   if (!post.text && !post.title && post.images.length === 0) throw errors.badRequest('A post needs text or a photo.', 'VALIDATION_ERROR', { fields: { text: 'Write something' } });
   post.editedAt = new Date();
   await post.save();

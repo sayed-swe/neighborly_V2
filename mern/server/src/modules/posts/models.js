@@ -52,6 +52,11 @@ const postSchema = new Schema(
       offers: { type: Number, default: 0, min: 0 },
     },
     images: { type: [{ type: String, maxlength: 300 }], validate: (v) => v.length <= 4 },
+    // Optional public contact for Buy & Sell and Lost & Found posts, chosen by the author per post
+    contact: {
+      phone: { type: String, trim: true, maxlength: 20 },
+      email: { type: String, trim: true, lowercase: true, maxlength: 254 },
+    },
     // Copied from the author's *approximate* location. Never the exact home.
     location: { type: pointSchema, required: true },
     areaName: { type: String, maxlength: 120 },

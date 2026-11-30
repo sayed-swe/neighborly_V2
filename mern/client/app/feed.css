@@ -182,3 +182,10 @@
 .latest-item p { font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .latest-item strong { font-size: 14px; }
 .latest-meta { display: flex; gap: 12px; margin-top: 4px; }
+
+/* Contact details on Buy & Sell and Lost & Found posts */
+.contact-fields { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 6px; min-width: 0; }
+.contact-fields legend { padding: 0; margin-bottom: 2px; }
+.item-contact { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; margin-top: 2px; border-top: 1px dashed var(--line); }
+.item-contact .btn { max-width: 100%; }
+.item-contact-email span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

@@ -136,6 +136,8 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftContact, setDraftContact] = useState({ phone: '', email: '' });
+  const contactable = post.category === 'sale' || post.category === 'lost-found';
   const [reporting, setReporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -161,9 +163,11 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
   async function saveEdit() {
     setBusy(true);
     try {
-      const { data } = await api.patch(`/posts/${post.id}`, { text: draft.trim() });
+      const body = { text: draft.trim() };
+      if (contactable) body.contact = { phone: draftContact.phone.trim(), email: draftContact.email.trim() }; // blank fields remove them
+      const { data } = await api.patch(`/posts/${post.id}`, body);
       setPost(data.post); setEditing(false); toast('Post updated');
-    } catch (err) { const e = parseError(err); toast(e.fields?.text ?? e.message, 'error'); }
+    } catch (err) { const e = parseError(err); toast(e.fields?.text ?? e.fields?.['contact.phone'] ?? e.fields?.['contact.email'] ?? e.message, 'error'); }
     setBusy(false);
   }
 
@@ -193,7 +197,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
           {menu && (
             <div className="menu card" role="menu">
               <button role="menuitem" onClick={copyLink}><Copy size={17} /> Copy link</button>
-              {post.canEdit && <button role="menuitem" onClick={() => { setDraft(post.text); setEditing(true); setMenu(false); }}><Pencil size={17} /> Edit post</button>}
+              {post.canEdit && <button role="menuitem" onClick={() => { setDraft(post.text); setDraftContact({ phone: post.contact?.phone ?? '', email: post.contact?.email ?? '' }); setEditing(true); setMenu(false); }}><Pencil size={17} /> Edit post</button>}
               {post.canDelete && <button role="menuitem" className="danger" onClick={() => { setDeleting(true); setMenu(false); }}><Trash2 size={17} /> Delete post</button>}
               {!mine && <button role="menuitem" onClick={() => { setReporting(true); setMenu(false); }}><Flag size={17} /> Report post</button>}
             </div>
@@ -204,9 +208,17 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
       {editing ? (
         <div className="post-edit">
           <textarea className="textarea" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} aria-label="Edit your post" autoFocus />
+          {contactable && (
+            <div className="field-row" style={{ marginTop: 8 }}>
+              <div className="field"><label className="label" htmlFor={`ep-${post.id}`}>Phone number <span className="tiny muted">optional</span></label>
+                <input id={`ep-${post.id}`} className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={draftContact.phone} onChange={(e) => setDraftContact({ ...draftContact, phone: e.target.value })} placeholder="e.g. 01712-345678" /></div>
+              <div className="field"><label className="label" htmlFor={`ee-${post.id}`}>Email address <span className="tiny muted">optional</span></label>
+                <input id={`ee-${post.id}`} className="input" type="email" inputMode="email" autoComplete="email" maxLength={254} value={draftContact.email} onChange={(e) => setDraftContact({ ...draftContact, email: e.target.value })} placeholder="you@example.com" /></div>
+            </div>
+          )}
           <div className="post-edit-actions">
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
-            <Button className="btn btn-primary btn-sm" loading={busy} disabled={!draft.trim() && post.images.length === 0} onClick={saveEdit}>Save</Button>
+            <Button className="btn btn-primary btn-sm" loading={busy} disabled={!draft.trim() && !post.title && post.images.length === 0} onClick={saveEdit}>Save</Button>
           </div>
         </div>
       ) : (

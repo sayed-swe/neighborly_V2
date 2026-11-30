@@ -190,6 +190,7 @@ async function build() {
         ...base, category: 'sale', title: fill(title, area), text: fill(text, area), ...(price !== null && { price }),
         listing: { kind, ...(condition && { condition }), status: old && chance(0.45) ? 'sold' : chance(0.12) ? 'reserved' : 'available' },
         images: chance(0.4) ? shuffle(photos).slice(0, int(1, 3)) : [],
+        ...(chance(0.45) && { contact: { email: u.email } }), // test-domain email only: no real phone numbers
       });
     } else if (r < 0.82) {
       const [title, kind, text] = pick(D.LOST);
@@ -197,6 +198,7 @@ async function build() {
       postDocs.push({
         ...base, category: 'lost-found', title: fill(title, area), text: fill(text, area), images: chance(0.35) ? [pick(photos)] : [],
         lost: { kind, place: pick(D.LANDMARKS[area.key]), date: new Date(created - between(2, 30) * HOUR), status: old && chance(0.5) ? 'reunited' : 'open' },
+        ...(chance(0.45) && { contact: { email: u.email } }),
       });
     } else {
       const [title, text, place, hours] = pick(D.EVENTS);
@@ -429,7 +431,7 @@ async function build() {
     convKeys.add(key);
     const conv = await Conversation.create({ key, members: [a._id, b._id] });
     let t = startMs;
-    const msgs = lines.map(([who, body], i) => { if (i) t += between(2, 40) * 60e3; return { conversation: conv._id, sender: who._id, body, createdAt: new Date(t) }; });
+    const msgs = lines.map(([who, body, image], i) => { if (i) t += between(2, 40) * 60e3; return { conversation: conv._id, sender: who._id, body, ...(image && { image }), createdAt: new Date(t) }; });
     if (t > NOW) { const shift = t - NOW + 60e3; for (const m of msgs) m.createdAt = new Date(m.createdAt.getTime() - shift); } // keep order, end in the past
     const saved = await Message.insertMany(msgs);
     msgCount += saved.length;
@@ -437,7 +439,7 @@ async function build() {
     const other = last.sender.equals(a._id) ? b : a;
     const unseen = chance(0.35); // the other person hasn't opened it yet
     await Conversation.updateOne({ _id: conv._id }, {
-      lastMessage: { text: clip(last.body, 140), sender: last.sender, at: last.createdAt },
+      lastMessage: { text: last.body ? clip(last.body, 140) : '📷 Photo', sender: last.sender, at: last.createdAt },
       unread: unseen ? { [String(other._id)]: 1 } : {},
       readAt: unseen ? { [String(last.sender)]: last.createdAt } : { [String(other._id)]: new Date(last.createdAt.getTime() + 5 * 60e3), [String(last.sender)]: last.createdAt },
     });
@@ -446,7 +448,9 @@ async function build() {
     const buyer = pick(seers(p.location.coordinates).filter((u) => !u._id.equals(p.author)));
     if (!buyer) continue;
     const seller = byId.get(String(p.author));
-    await chat(buyer, seller, D.CHAT_SALE(p.title).map(([w, t]) => [w === 'buyer' ? buyer : seller, t]), p.createdAt.getTime() + between(1, 20) * HOUR);
+    const lines = D.CHAT_SALE(p.title).map(([w, t]) => [w === 'buyer' ? buyer : seller, t]);
+    if (chance(0.4)) lines.splice(2, 0, [buyer, 'Could you send another photo?'], [seller, '', pick(photos)]); // photo message
+    await chat(buyer, seller, lines, p.createdAt.getTime() + between(1, 20) * HOUR);
   }
   for (const r of shuffle(requestDocs).slice(0, 90)) {
     const client = byId.get(String(r.requester)); const pro = byId.get(String(r.provider));

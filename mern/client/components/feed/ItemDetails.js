@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Check, HandHelping, MapPin, MessageCircle, Star, Users } from 'lucide-react';
+import { CalendarDays, Check, HandHelping, Mail, MapPin, MessageCircle, Phone, Star, Users } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { startConversation } from '@/lib/messaging';
 import { CONDITIONS, LISTING_KINDS, LISTING_STATUS, fmtWhen, formatPrice, label } from '@/lib/categories';
@@ -18,6 +18,24 @@ function MessageButton({ userId, label: text = 'Message' }) {
       setBusy(true);
       try { router.push(`/messages?c=${await startConversation(userId)}`); } catch (e) { toast(parseError(e).message, 'error'); setBusy(false); }
     }}><MessageCircle size={15} /> {text}</Button>
+  );
+}
+
+/** Bangladeshi mobile numbers read best as 01712-345678; anything else is shown as entered. */
+export function formatPhone(p) {
+  const m = /^(\+?880)?0?(1\d{3})(\d{6})$/.exec(p ?? '');
+  if (!m) return p;
+  return m[1] ? `+880 ${m[2]}-${m[3]}` : `0${m[2]}-${m[3]}`;
+}
+
+/** The author's phone and email, as tap-to-call / tap-to-email links. */
+export function ContactLinks({ contact, name }) {
+  if (!contact?.phone && !contact?.email) return null;
+  return (
+    <div className="item-contact" aria-label={`Contact ${name}`}>
+      {contact.phone && <a className="btn btn-sm" href={`tel:${contact.phone}`}><Phone size={15} /> {formatPhone(contact.phone)}</a>}
+      {contact.email && <a className="btn btn-sm item-contact-email" href={`mailto:${contact.email}`}><Mail size={15} /> <span>{contact.email}</span></a>}
+    </div>
   );
 }
 
@@ -55,6 +73,7 @@ function Listing({ post, mine, onChange }) {
         {mine ? <StateSelect post={post} onChange={onChange} options={[['available', 'Available'], ['reserved', 'Reserved'], ['sold', 'Sold']]} />
           : l.status !== 'sold' && <MessageButton userId={post.author.id} label={l.kind === 'wanted' ? 'I have this' : 'Message seller'} />}
       </div>
+      {(mine || l.status !== 'sold') && <ContactLinks contact={post.contact} name={post.author.name} />}
     </div>
   );
 }
@@ -76,6 +95,7 @@ function LostFound({ post, mine, onChange }) {
         {mine ? <StateSelect post={post} onChange={onChange} options={[['open', l.kind === 'lost' ? 'Still missing' : 'Waiting for owner'], ['reunited', 'Reunited']]} />
           : !reunited && <MessageButton userId={post.author.id} label={l.kind === 'lost' ? 'I’ve seen it' : 'It’s mine'} />}
       </div>
+      {(mine || !reunited) && <ContactLinks contact={post.contact} name={post.author.name} />}
     </div>
   );
 }
