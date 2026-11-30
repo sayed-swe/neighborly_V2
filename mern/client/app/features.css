@@ -244,3 +244,15 @@ p > svg, .small > svg, .tiny > svg, .lf-body span > svg { display: inline-block;
 .nb-cluster span { display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; background: var(--ring); font-weight: 700; font-size: 13px; color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / 25%); cursor: pointer; position: relative; }
 .nb-cluster span::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--surface); z-index: -1; }
 .nb-cluster span { isolation: isolate; }
+
+/* Whole-card links: the title link covers the card, so buttons inside (call, email) stay clickable */
+.listing, .lf { position: relative; }
+.card-link { color: inherit; text-decoration: none; }
+.card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.card-link:focus-visible { outline: none; }
+.card-link:focus-visible::after { outline: 2px solid var(--green); outline-offset: 2px; border-radius: var(--r-lg); }
+.lf .item-contact, .listing-contact { position: relative; z-index: 1; }
+.lf .item-contact { border-top: 0; padding-top: 4px; }
+.listing-contact { display: flex; gap: 6px; margin-top: 6px; }
+.listing-contact a { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); color: var(--green); background: var(--surface); }
+.listing-contact a:hover { background: var(--green-100); }

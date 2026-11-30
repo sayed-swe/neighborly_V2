@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { ImageIcon, Plus, Search, Tag } from 'lucide-react';
+import { ImageIcon, Mail, Phone, Plus, Search, Tag } from 'lucide-react';
+import { formatPhone } from '@/components/feed/ItemDetails';
 import { useAuth } from '@/lib/AuthProvider';
 import { usePaged } from '@/lib/usePaged';
 import { CONDITIONS, LISTING_KINDS, LISTING_STATUS, formatPrice, label } from '@/lib/categories';
@@ -15,7 +16,7 @@ function ListingCard({ p }) {
   const l = p.listing ?? { kind: 'sell', status: 'available' };
   const [cls, st] = LISTING_STATUS[l.status] ?? ['', ''];
   return (
-    <Link href={`/post/${p.id}`} className={`listing card ${l.status === 'sold' ? 'is-sold' : ''}`}>
+    <article className={`listing card ${l.status === 'sold' ? 'is-sold' : ''}`}>
       <div className="listing-img">
         {p.images[0] ? <img src={p.images[0]} alt="" loading="lazy" /> : <span className="listing-ph"><Tag size={28} /></span>}
         {l.status !== 'available' && <span className={`badge ${cls} listing-status`}>{st}</span>}
@@ -23,10 +24,16 @@ function ListingCard({ p }) {
       </div>
       <div className="listing-body">
         <strong className="listing-price">{l.kind === 'free' || p.price === 0 ? 'Free' : l.kind === 'wanted' ? 'Wanted' : p.price != null ? formatPrice(p.price) : 'Ask'}</strong>
-        <span className="listing-title">{p.title || p.text}</span>
+        <Link href={`/post/${p.id}`} className="card-link listing-title">{p.title || p.text}</Link>
         <span className="tiny muted">{[l.condition && label(CONDITIONS, l.condition), p.distanceKm != null && `${p.distanceKm} km`, timeAgo(p.createdAt)].filter(Boolean).join(' · ')}</span>
+        {l.status !== 'sold' && (p.contact?.phone || p.contact?.email) && (
+          <span className="listing-contact">
+            {p.contact.phone && <a href={`tel:${p.contact.phone}`} aria-label={`Call ${p.author.name}`} title={formatPhone(p.contact.phone)}><Phone size={15} /></a>}
+            {p.contact.email && <a href={`mailto:${p.contact.email}`} aria-label={`Email ${p.author.name}`} title={p.contact.email}><Mail size={15} /></a>}
+          </span>
+        )}
       </div>
-    </Link>
+    </article>
   );
 }
 
