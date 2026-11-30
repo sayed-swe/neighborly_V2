@@ -209,7 +209,7 @@ r.get('/me/export', exportLimiter, async (req, res) => {
     Review.find({ author: me }).lean(),
     ServiceRequest.find({ requester: me }).lean(),
     Report.find({ reporter: me }).select('targetType target reason details status createdAt').lean(),
-    Message.find({ sender: me }).select('conversation body createdAt').lean(),
+    Message.find({ sender: me }).select('conversation body image createdAt').lean(),
     Notification.find({ user: me }).lean(),
     Session.find({ user: me }).select('userAgent ip createdAt lastUsedAt expiresAt revokedAt revokedReason').lean(),
     AuditEvent.find({ user: me }).select('type ip userAgent createdAt').lean(),

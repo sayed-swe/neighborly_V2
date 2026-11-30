@@ -2,13 +2,28 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, MessageCircle, Send } from 'lucide-react';
+import { ArrowLeft, ImagePlus, MessageCircle, Send, X } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { useActivity } from '@/lib/ActivityProvider';
 import { timeAgo } from '@/lib/format';
 import { Avatar, Spinner, useToast } from '@/components/ui';
+import { prepareImage } from '@/lib/images';
 
 const POLL_MS = 4000;
+
+/** A photo in a chat bubble: holds its space while loading, opens full size on click. */
+function MessageImage({ src }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="bubble-img-failed tiny">Photo unavailable</span>;
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" className={`bubble-img ${loaded ? 'is-loaded' : ''}`} aria-label="Open photo">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="Photo" loading="lazy" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+      {!loaded && <span className="bubble-img-loading" aria-hidden="true"><Spinner size={18} /></span>}
+    </a>
+  );
+}
 
 function Thread({ id, onSent }) {
   const toast = useToast();
@@ -16,6 +31,8 @@ function Thread({ id, onSent }) {
   const [data, setData] = useState(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [photo, setPhoto] = useState(null); // { preview, url?, uploading } while attaching
+  const fileRef = useRef(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const endRef = useRef(null);
   const lastCursor = useRef(null);
@@ -66,12 +83,31 @@ function Thread({ id, onSent }) {
     setLoadingOlder(false);
   }
 
+  async function attach(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const preview = URL.createObjectURL(file);
+    setPhoto({ preview, uploading: true });
+    try {
+      const form = new FormData();
+      form.append('image', await prepareImage(file), 'photo.jpg'); // resized, location data removed
+      const { data: up } = await api.post('/uploads', form);
+      setPhoto((cur) => (cur?.preview === preview ? { ...cur, url: up.url, uploading: false } : cur));
+    } catch (err) {
+      setPhoto(null); URL.revokeObjectURL(preview);
+      toast(err.response ? parseError(err).message : err.message, 'error');
+    }
+  }
+  function clearPhoto() { if (photo) URL.revokeObjectURL(photo.preview); setPhoto(null); }
+
   async function send() {
     const body = text.trim();
-    if (!body || sending) return;
+    if ((!body && !photo?.url) || photo?.uploading || sending) return;
     setSending(true);
     try {
-      const { data: d } = await api.post(`/conversations/${id}/messages`, { body });
+      const { data: d } = await api.post(`/conversations/${id}/messages`, { body, ...(photo?.url && { image: photo.url }) });
+      clearPhoto();
       setData((cur) => ({ ...cur, messages: [...cur.messages, d.message] }));
       lastCursor.current = d.message.cursor; setText(''); lastPing.current = 0; onSent?.();
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
@@ -99,7 +135,10 @@ function Thread({ id, onSent }) {
           return (
             <div key={m.id}>
               {gap && <p className="thread-time tiny muted">{new Date(m.createdAt).toLocaleString('en-GB', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</p>}
-              <div className={`bubble ${m.mine ? 'mine' : ''}`}>{m.body}</div>
+              <div className={`bubble ${m.mine ? 'mine' : ''} ${m.image ? 'has-img' : ''}`}>
+                {m.image && <MessageImage src={m.image} />}
+                {m.body && <span className="bubble-text">{m.body}</span>}
+              </div>
               {m.id === seenId && <p className="bubble-receipt tiny muted">{m.id === lastMine ? 'Seen' : `Seen ${timeAgo(data.seenAt)}`}</p>}
             </div>
           );
@@ -107,11 +146,24 @@ function Thread({ id, onSent }) {
         {data.typing && <p className="typing tiny muted"><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span> {data.with.name.split(' ')[0]} is typing…</p>}
         <div ref={endRef} />
       </div>
+      {photo && (
+        <div className="compose-photo">
+          <span className="compose-photo-thumb">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.preview} alt="Photo to send" />
+            {photo.uploading && <span className="compose-photo-busy"><Spinner size={18} /></span>}
+          </span>
+          <span className="tiny muted">{photo.uploading ? 'Uploading photo…' : 'Photo ready. Add a caption or press send.'}</span>
+          <button type="button" className="icon-btn" onClick={clearPhoto} aria-label="Remove photo"><X size={16} /></button>
+        </div>
+      )}
       <div className="thread-compose">
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden onChange={attach} />
+        <button type="button" className="icon-btn compose-attach" onClick={() => fileRef.current?.click()} disabled={Boolean(photo)} aria-label="Add a photo"><ImagePlus size={20} /></button>
         <label htmlFor="msg" className="sr-only">Message</label>
         <textarea id="msg" rows={1} maxLength={2000} value={text} placeholder="Write a message…" onChange={(e) => onType(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button className="btn btn-primary" onClick={send} disabled={!text.trim() || sending} aria-label="Send"><Send size={17} /></button>
+        <button className="btn btn-primary" onClick={send} disabled={(!text.trim() && !photo?.url) || photo?.uploading || sending} aria-label="Send"><Send size={17} /></button>
       </div>
     </div>
   );
