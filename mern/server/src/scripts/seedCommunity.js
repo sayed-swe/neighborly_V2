@@ -190,6 +190,7 @@ async function build() {
         ...base, category: 'sale', title: fill(title, area), text: fill(text, area), ...(price !== null && { price }),
         listing: { kind, ...(condition && { condition }), status: old && chance(0.45) ? 'sold' : chance(0.12) ? 'reserved' : 'available' },
         images: chance(0.4) ? shuffle(photos).slice(0, int(1, 3)) : [],
+        ...(chance(0.45) && { contact: { email: u.email } }), // test-domain email only: no real phone numbers
       });
     } else if (r < 0.82) {
       const [title, kind, text] = pick(D.LOST);
@@ -197,6 +198,7 @@ async function build() {
       postDocs.push({
         ...base, category: 'lost-found', title: fill(title, area), text: fill(text, area), images: chance(0.35) ? [pick(photos)] : [],
         lost: { kind, place: pick(D.LANDMARKS[area.key]), date: new Date(created - between(2, 30) * HOUR), status: old && chance(0.5) ? 'reunited' : 'open' },
+        ...(chance(0.45) && { contact: { email: u.email } }),
       });
     } else {
       const [title, text, place, hours] = pick(D.EVENTS);
