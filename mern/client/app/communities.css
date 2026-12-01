@@ -73,3 +73,39 @@
 .bmanage li { display: flex; gap: 8px; align-items: center; }
 .bmanage .btn { justify-self: start; }
 [data-theme='dark'] .bapp-id strong { color: #9fd8b8; }
+
+/* ---------- Private building space ---------- */
+.bspace-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 18px 20px; margin-bottom: 14px; }
+.bspace-title { flex: 1; min-width: 220px; }
+.bspace-title h1 { font-size: clamp(24px, 3vw, 30px); }
+.bspace-title .small svg { display: inline-block; vertical-align: -2px; }
+.bspace-id { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: var(--r); background: var(--green-100); }
+.bspace-id > svg { color: var(--green); }
+.bspace-id > span { display: grid; }
+.bspace-id strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.bcompose { display: grid; margin: 14px 0; }
+.bcompose .field:first-child { margin-top: 0; }
+.bcompose-foot { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+.bcompose-foot .check { margin-right: auto; }
+.bposts { display: grid; gap: 12px; margin-top: 14px; }
+.bpost { display: grid; gap: 8px; }
+.bpost.is-announcement { border-left: 4px solid var(--green); }
+.bpost-head { display: flex; gap: 10px; align-items: center; }
+.bpost-head > div { flex: 1; display: grid; }
+.bpost-title { font-size: 18px; }
+.bpost-text { white-space: pre-wrap; color: var(--ink-2); }
+.bres { margin-top: 8px; }
+
+/* ---------- Manager review ---------- */
+.bqueue { list-style: none; margin: 0; padding: 4px; display: grid; }
+.bqueue li + li { border-top: 1px solid var(--line); }
+.bqueue button { width: 100%; display: flex; gap: 12px; align-items: center; padding: 12px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: var(--r); }
+.bqueue button:hover { background: var(--paper-2); }
+.bqueue-main { flex: 1; display: grid; min-width: 0; }
+.breview { display: grid; gap: 16px; }
+.breview-head { display: flex; gap: 14px; align-items: center; }
+.breview-head > div { flex: 1; min-width: 0; }
+.breview-head h3 { font-size: 22px; }
+.breview-grid dd .link svg { display: inline-block; vertical-align: -2px; }
+.breview-history ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.breview-actions { display: flex; gap: 8px; flex-wrap: wrap; }
