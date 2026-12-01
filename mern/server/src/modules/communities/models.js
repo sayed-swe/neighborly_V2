@@ -15,8 +15,12 @@ const communitySchema = new Schema(
     areaName: { type: String, trim: true, maxlength: 120 },
     location: { type: pointSchema }, // approximate, optional
     description: { type: String, trim: true, maxlength: 500, default: '' },
-    managers: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: [], index: true },
+    managers: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: [], index: true }, // owners: full control of this building
+    caretakers: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: [], index: true }, // added by an owner; review + announce only
     requireProof: { type: Boolean, default: true }, // must applicants upload a rental agreement?
+    // Buildings registered by an owner wait for a Neighborly admin before they can be used
+    approval: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved', index: true },
+    approvalNote: { type: String, trim: true, maxlength: 500 },
     active: { type: Boolean, default: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
@@ -97,3 +101,16 @@ const communityPostSchema = new Schema(
 );
 communityPostSchema.index({ community: 1, kind: 1, createdAt: -1 });
 export const CommunityPost = mongoose.model('CommunityPost', communityPostSchema);
+
+/* Short building code used in resident IDs: no 0/O or 1/I lookalikes. */
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export async function newCommunityCode() {
+  const { randomBytes } = await import('node:crypto');
+  let code;
+  do code = Array.from(randomBytes(4), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  while (await Community.exists({ code }));
+  return code;
+}
+
+/** Buildings created before owner approval existed have no `approval` field; they count as approved. */
+export const APPROVED = { $nin: ['pending', 'rejected'] };
