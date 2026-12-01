@@ -166,26 +166,41 @@ describe('resident verification workflow', () => {
   });
 });
 
-describe('signing up and applying in one step', () => {
-  it('creates the account and application; managers only see it after the email is confirmed', async () => {
+describe('resident registration, then applying', () => {
+  it('registers without building, proof or end date; the saved details carry into the application', async () => {
     const { ownerA, a } = await setup();
-    const body = { ...residence(a.id), name: 'Nusrat Jahan', email: 'nusrat@example.com', password: 'a-long-passphrase-42' };
-    const res = await request(app).post('/api/communities/join').set('Origin', ORIGIN).field('data', JSON.stringify(body)).attach('proof', PDF, 'agreement.pdf');
+    const reg = { name: 'Nusrat Jahan', email: 'nusrat@example.com', password: 'a-long-passphrase-42', phone: '01712-345678', nid: NID, unit: '4B', address: 'House 12, Road 27, Dhanmondi, Dhaka', ownerName: 'Karim Chowdhury', ownerContact: '01811-222333', rentalStart: day(-30) };
+    // The removed fields are refused, not silently stored
+    for (const extra of [{ communityId: a.id }, { rentalEnd: day(90) }, { proof: 'x' }]) {
+      expect((await request(app).post('/api/communities/join').set('Origin', ORIGIN).send({ ...reg, ...extra })).status).toBe(422);
+    }
+    const res = await request(app).post('/api/communities/join').set('Origin', ORIGIN).send(reg);
     expect(res.status).toBe(201);
-    expect((await request(app).get('/api/communities/manage/applications').set(auth(ownerA))).body.applications).toHaveLength(0);
+    expect(await Membership.countDocuments()).toBe(0); // no application yet
+    const stored = await User.findOne({ email: 'nusrat@example.com' }).select('+residence.nidSealed').lean();
+    expect(stored).toMatchObject({ role: 'resident', residence: { unit: '4B', nidLast4: '6789' } });
+    expect(Buffer.from(stored.residence.nidSealed.buffer).toString('latin1')).not.toContain(NID);
 
+    // Confirm email (signs in), then the details are offered back for the application, without the ID number
     const token = tokenFromEmail('nusrat@example.com', '/verify-email');
-    await request(app).post('/api/auth/verify-email').set('Origin', ORIGIN).send({ token }).expect(200);
-    await new Promise((r) => setTimeout(r, 150)); // manager notification is sent in the background
+    const signedIn = await request(app).post('/api/auth/verify-email').set('Origin', ORIGIN).send({ token }).expect(200);
+    const me = { accessToken: signedIn.body.accessToken, user: signedIn.body.user };
+    expect(JSON.stringify(signedIn.body)).not.toContain('nidSealed');
+    const mine = (await request(app).get('/api/communities/mine').set(auth(me))).body;
+    expect(mine.residence).toMatchObject({ unit: '4B', ownerName: 'Karim Chowdhury', nidOnFile: true });
+    expect(JSON.stringify(mine)).not.toContain(NID);
+
+    // Apply to the building without retyping the ID number; owner verification is unchanged
+    const { nid: _omit, ...withoutNid } = residence(a.id);
+    const applied = await apply(me, withoutNid);
+    expect(applied.status).toBe(201);
+    expect(applied.body.application).toMatchObject({ status: 'pending', nid: '•••• 6789' });
     const queue = (await request(app).get('/api/communities/manage/applications').set(auth(ownerA))).body.applications;
     expect(queue.map((x) => x.applicant.email)).toEqual(['nusrat@example.com']);
-    expect(await Notification.countDocuments({ user: ownerA.user.id, type: 'community_application' })).toBe(1);
 
-    // Same answer for an email that already exists, and no second application
-    const again = await request(app).post('/api/communities/join').set('Origin', ORIGIN).field('data', JSON.stringify(body)).attach('proof', PDF, 'agreement.pdf');
-    expect(again.status).toBe(201);
+    // Same answer for an email that already exists
+    const again = await request(app).post('/api/communities/join').set('Origin', ORIGIN).send(reg);
     expect(again.body).toEqual(res.body);
-    expect(await Membership.countDocuments()).toBe(1);
   });
 });
 

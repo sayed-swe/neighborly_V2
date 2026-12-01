@@ -1,4 +1,4 @@
-import { Community, Membership, CommunityDocument } from './models.js';
+import { Community, Membership, CommunityDocument, APPROVED } from './models.js';
 import { notify } from '../notifications/notify.js';
 
 /** A verified membership that hasn't run past its rental end date. */
@@ -7,8 +7,13 @@ export const activeMembershipFilter = (now = new Date()) => ({
   $or: [{ rentalEnd: null }, { rentalEnd: { $exists: false } }, { rentalEnd: { $gt: now } }],
 });
 
-export const isManagerOf = (community, user) =>
-  user.role === 'admin' || community.managers.some((m) => String(m._id ?? m) === String(user._id));
+const listed = (list, user) => (list ?? []).some((m) => String(m._id ?? m) === String(user._id));
+
+/** Owner-level control (settings, caretakers): the building's owners/managers, or a platform admin. */
+export const isManagerOf = (community, user) => user.role === 'admin' || listed(community.managers, user);
+
+/** Staff: owners plus caretakers. They review residents and post announcements; caretakers do nothing more. */
+export const isStaffOf = (community, user) => isManagerOf(community, user) || listed(community.caretakers, user);
 
 /**
  * The server-side gate for every private community route. Returns how this user may
@@ -16,21 +21,22 @@ export const isManagerOf = (community, user) =>
  * so a guessed or edited community ID reveals nothing, not even that it exists.
  */
 export async function communityAccess(user, communityId) {
-  const community = await Community.findOne({ _id: communityId, active: true });
+  const community = await Community.findOne({ _id: communityId, active: true, approval: APPROVED }); // unapproved buildings have no private space yet
   if (!community) return null;
   if (isManagerOf(community, user)) return { community, role: 'manager', membership: null };
+  if (isStaffOf(community, user)) return { community, role: 'caretaker', membership: null };
   const membership = await Membership.findOne({ user: user._id, community: community._id, ...activeMembershipFilter() });
   return membership ? { community, role: 'member', membership } : null;
 }
 
-/** Communities this user manages (all of them for an admin). */
+/** Approved communities whose residents this user may review: as owner or caretaker (all, for an admin). */
 export const managedCommunityIds = async (user) =>
-  (user.role === 'admin' ? Community.find({}) : Community.find({ managers: user._id })).distinct('_id');
+  (user.role === 'admin' ? Community.find({ approval: APPROVED }) : Community.find({ approval: APPROVED, $or: [{ managers: user._id }, { caretakers: user._id }] })).distinct('_id');
 
 /** Tell a community's managers about an application they can now review. */
 export async function notifyManagers(membership, applicantName) {
-  const community = await Community.findById(membership.community).select('name managers').lean();
-  for (const m of community?.managers ?? []) {
+  const community = await Community.findById(membership.community).select('name managers caretakers').lean();
+  for (const m of [...(community?.managers ?? []), ...(community?.caretakers ?? [])]) {
     notify({
       user: m, actor: membership.user, type: 'community_application', ref: membership._id, link: `/communities/manage?app=${membership._id}`,
       message: `${applicantName} applied to join ${community.name} (unit ${membership.unit})`,
