@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Pencil, Plus } from 'lucide-react';
+import { Building2, Check, Pencil, Plus, X } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { Alert, Button, Field, Spinner, useToast } from '@/components/ui';
 import Modal from '@/components/Modal';
@@ -51,10 +51,40 @@ function BuildingForm({ building, onClose, onSaved }) {
   );
 }
 
+/** Approve or reject a building an owner registered. Rejection needs a reason the owner will see. */
+function Decide({ building, approve, onClose, onSaved }) {
+  const toast = useToast();
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!approve && note.trim().length < 5) { setError('Tell the owner why, in a few words'); return; }
+    setBusy(true); setError('');
+    try {
+      await api.patch(`/communities/admin/${building.id}`, approve ? { approval: 'approved' } : { approval: 'rejected', approvalNote: note.trim() });
+      toast(approve ? 'Building approved' : 'Building rejected');
+      onSaved();
+    } catch (err) { const p = parseError(err); setError(p.fields?.approvalNote ?? p.message); setBusy(false); }
+  }
+  const owner = building.managers[0];
+  return (
+    <Modal title={`${approve ? 'Approve' : 'Reject'} ${building.name}`} onClose={onClose}
+      footer={<Button className={`btn ${approve ? 'btn-primary' : 'btn-danger'} btn-block`} loading={busy} onClick={save}>{approve ? 'Approve building' : 'Reject building'}</Button>}>
+      <p className="small">{building.address}</p>
+      {owner && <p className="small muted">Registered by {owner.name} ({owner.email}){owner.emailVerified ? '' : ' · email not confirmed yet'}</p>}
+      {approve
+        ? <p className="small">The owner can then verify residents and add caretakers for this building only. They get no other admin rights.</p>
+        : <Field as="textarea" label="Reason (the owner sees this)" value={note} onChange={(e) => setNote(e.target.value)} error={error} maxLength={500} />}
+      {approve && error && <Alert kind="error">{error}</Alert>}
+    </Modal>
+  );
+}
+
 export default function AdminBuildings() {
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // building, or {} for new
+  const [deciding, setDeciding] = useState(null); // { building, approve }
   const load = useCallback(() => api.get('/communities/admin').then(({ data }) => setList(data.communities)).catch((e) => { setError(parseError(e).message); setList([]); }), []);
   useEffect(() => { load(); }, [load]);
 
@@ -72,17 +102,24 @@ export default function AdminBuildings() {
             <tbody>
               {list.map((c) => (
                 <tr key={c.id} className={c.active ? '' : 'is-suspended'}>
-                  <td><strong><Link href={`/communities/${c.id}`} className="link-plain"><Building2 size={14} style={{ verticalAlign: '-2px' }} /> {c.name}</Link></strong><span className="tiny muted" style={{ display: 'block' }}>{c.address} · code {c.code}{c.active ? '' : ' · closed'}</span></td>
+                  <td><strong><Link href={`/communities/${c.id}`} className="link-plain"><Building2 size={14} style={{ verticalAlign: '-2px' }} /> {c.name}</Link></strong>
+                    {c.approval === 'pending' && <span className="badge badge-sun" style={{ marginLeft: 6 }}>Awaiting approval</span>}
+                    {c.approval === 'rejected' && <span className="badge badge-danger" style={{ marginLeft: 6 }}>Rejected</span>}
+                    <span className="tiny muted" style={{ display: 'block' }}>{c.address} · code {c.code}{c.active ? '' : ' · closed'}</span></td>
                   <td className="small">{c.managers.length ? c.managers.map((m) => m.name).join(', ') : <span className="muted">None yet</span>}</td>
                   <td>{c.counts.verified ?? 0}</td>
                   <td>{c.counts.pending ? <span className="badge badge-sun">{c.counts.pending}</span> : 0}</td>
-                  <td><button className="btn btn-ghost btn-sm" onClick={() => setEditing(c)}><Pencil size={14} /> Edit</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {c.approval !== 'approved' && <button className="btn btn-primary btn-sm" onClick={() => setDeciding({ building: c, approve: true })}><Check size={14} /> Approve</button>}
+                    {c.approval === 'pending' && <button className="btn btn-ghost btn-sm" onClick={() => setDeciding({ building: c, approve: false })}><X size={14} /> Reject</button>}
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEditing(c)}><Pencil size={14} /> Edit</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {deciding && <Decide {...deciding} onClose={() => setDeciding(null)} onSaved={() => { setDeciding(null); load(); }} />}
       {editing && <BuildingForm building={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
