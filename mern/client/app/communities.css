@@ -1,0 +1,75 @@
+/* ==========================================================================
+   Buildings: "Join Your Neighborhood", verification status, and the private spaces.
+   Uses the shared tokens only, so it follows light and dark mode.
+   ========================================================================== */
+
+/* ---------- Join page ---------- */
+.join { min-height: 100dvh; background: var(--paper); }
+.join-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px clamp(16px, 4vw, 40px); }
+.join-main { width: min(100% - 32px, 1080px); margin: 0 auto; padding: 12px 0 56px; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: 32px; align-items: start; }
+.join-intro { position: sticky; top: 24px; display: grid; gap: 16px; }
+.join-intro h1 { font-size: clamp(32px, 4.4vw, 44px); font-weight: 540; }
+.join-lede { font-size: 16.5px; color: var(--ink-2); }
+.join-why { list-style: none; margin: 0; padding: 18px 0 0; border-top: 1px solid var(--line); display: grid; gap: 12px; font-size: 15px; color: var(--ink-2); }
+.join-why li { display: flex; gap: 10px; align-items: flex-start; }
+.join-why svg { flex: none; color: var(--green); margin-top: 2px; }
+.join-card { padding: clamp(18px, 3vw, 28px); display: grid; gap: 18px; }
+.join-card-head { display: grid; gap: 10px; }
+.join-done { display: grid; gap: 16px; justify-items: start; }
+.join-done h2 { font-size: 26px; }
+@media (max-width: 860px) {
+  .join-main { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .join-intro { position: static; }
+}
+
+/* ---------- Application form ---------- */
+.jform { display: grid; gap: 22px; }
+.jform-section { display: grid; gap: 12px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.jform-head { display: flex; gap: 12px; align-items: flex-start; }
+.jform-head h2 { font-family: var(--font-body); font-size: 17px; font-weight: 700; letter-spacing: 0; display: flex; gap: 8px; align-items: center; }
+.jform-head h2 svg { color: var(--green); }
+.jform-n { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--green-100); color: var(--green); font-weight: 700; font-size: 14px; }
+.jform-body { display: grid; padding-left: 40px; }
+.jform-body > .field:first-child { margin-top: 0; }
+.jform-note { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.jform-file { display: grid; gap: 8px; justify-items: start; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); background: var(--paper); }
+.jform-file.is-invalid { border-color: var(--danger); }
+.jform-file-name { display: flex; gap: 8px; align-items: center; font-weight: 600; min-width: 0; max-width: 100%; }
+.jform-file-name > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jform-file .tiny svg { display: inline-block; vertical-align: -2px; }
+.jform-submit { display: grid; gap: 14px; }
+/* Fields with a hint under them are taller; keep each row's inputs lined up at the top */
+.jform .field-row { align-items: start; }
+@media (max-width: 560px) { .jform-body { padding-left: 0; } }
+
+/* ---------- Verification status steps ---------- */
+.vsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; counter-reset: step; }
+.vstep { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); position: relative; }
+.vstep-dot { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.vstep.is-done { color: var(--ink-2); }
+.vstep.is-done .vstep-dot { background: var(--green); border-color: var(--green); color: #fff; }
+.vstep.is-current { color: var(--ink); font-weight: 600; }
+.vstep.is-current .vstep-dot { border-color: var(--green); color: var(--green); box-shadow: var(--ring); }
+.vsteps.is-failed .vstep:last-child .vstep-dot { background: var(--danger); border-color: var(--danger); color: #fff; box-shadow: none; }
+.vsteps.is-failed .vstep:last-child { color: var(--danger); }
+@media (max-width: 560px) { .vsteps { grid-template-columns: 1fr; } }
+
+/* ---------- Your buildings ---------- */
+.bapp-list { display: grid; gap: 14px; }
+.bapp { display: grid; gap: 14px; }
+.bapp-head { display: flex; gap: 12px; align-items: center; }
+.bapp-ico { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--green-100); color: var(--green); }
+.bapp-title { flex: 1; min-width: 0; }
+.bapp-title h2 { font-size: 20px; }
+.bapp-id { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--r); background: var(--green-100); }
+.bapp-id > svg { color: var(--green); }
+.bapp-id div { flex: 1; display: grid; }
+.bapp-id strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; letter-spacing: .04em; }
+.bapp-foot { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.bapp-foot .link svg { display: inline-block; vertical-align: -2px; }
+.bapp-leave { margin-left: auto; color: var(--danger); }
+.bmanage { display: grid; gap: 12px; margin-bottom: 14px; }
+.bmanage ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.bmanage li { display: flex; gap: 8px; align-items: center; }
+.bmanage .btn { justify-self: start; }
+[data-theme='dark'] .bapp-id strong { color: #9fd8b8; }

@@ -9,6 +9,7 @@ import './app-shell.css';
 import './feed.css';
 import './admin.css';
 import './features.css';
+import './communities.css';
 import './theme.css';
 
 const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', axes: ['opsz', 'SOFT'], display: 'swap' });
