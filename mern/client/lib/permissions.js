@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   'audit:read': ['admin'],
   'users:read': ['moderator', 'admin'],
   'users:manage': ['admin'],
+  'communities:admin': ['admin'],
 };
 
 export const can = (user, permission) => Boolean(user && PERMISSIONS[permission]?.includes(user.role));

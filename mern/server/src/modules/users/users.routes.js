@@ -231,6 +231,8 @@ r.get('/me/export', exportLimiter, async (req, res) => {
     serviceRequestsSent: strip(serviceRequests),
     reportsFiled: strip(reports),
     messagesSent: strip(messages),
+    // NID numbers stay encrypted and are left out; only the last 4 digits are included
+    buildingApplications: strip(await (await import('../communities/models.js')).Membership.find({ user: me }).select('-nidSealed -document').populate('community', 'name address').lean()),
     notifications: strip(notifications),
     sessions: strip(sessions),
     securityActivity: strip(activity),
@@ -246,6 +248,12 @@ r.delete('/me', validate({ body: z.strictObject({ password: z.string().min(1).ma
     throw errors.conflict('You are the last admin. Promote someone else first.', 'LAST_ADMIN');
   }
   await Session.deleteMany({ user: user._id });
+  // Building applications, their private documents and management roles go with the account
+  const { Membership, CommunityDocument, Community } = await import('../communities/models.js');
+  await Promise.all([
+    Membership.deleteMany({ user: user._id }), CommunityDocument.deleteMany({ owner: user._id }),
+    Community.updateMany({ managers: user._id }, { $pull: { managers: user._id } }),
+  ]);
   await User.deleteOne({ _id: user._id });
   audit(req, 'account_deleted', { meta: { userId: user._id.toString() } });
   clearRefreshCookie(res);

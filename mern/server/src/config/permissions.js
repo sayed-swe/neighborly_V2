@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   'audit:read': ['admin'],
   'users:read': ['moderator', 'admin'],
   'users:manage': ['admin'],
+  'communities:admin': ['admin'], // create buildings and assign their managers
 };
 
 export const can = (role, permission) => Boolean(PERMISSIONS[permission]?.includes(role));
