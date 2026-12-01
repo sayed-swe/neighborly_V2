@@ -46,7 +46,7 @@ async function signIn(req, res, user, status = 200) {
 export const GENERIC_REGISTER = { message: 'Check your inbox for a link to confirm your email.' };
 
 export async function register(req, res) {
-  const { name, email, password, role, businessName, serviceCategory, lang } = req.body;
+  const { name, email, password, role, businessName, serviceCategory, buildingName, buildingAddress, lang } = req.body;
   await assertNotPwned(password);
   const existing = await User.findOne({ email });
   if (existing) {
@@ -67,6 +67,12 @@ export async function register(req, res) {
     ...(role === 'provider' && { provider: { businessName, category: serviceCategory } }),
   });
   await issueVerification(user);
+  if (role === 'owner') {
+    // The owner's building waits for a Neighborly admin; until then it has no private space and no applicants
+    const { Community, newCommunityCode } = await import('../communities/models.js');
+    const c = await Community.create({ name: buildingName, address: buildingAddress, code: await newCommunityCode(), managers: [user._id], approval: 'pending', createdBy: user._id });
+    audit(req, 'community_created', { user: user._id, meta: { community: String(c._id), name: c.name, pendingApproval: true } });
+  }
   audit(req, 'register', { user: user._id, meta: { role } });
   res.status(201).json(GENERIC_REGISTER);
 }

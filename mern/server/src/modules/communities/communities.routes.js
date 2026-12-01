@@ -18,8 +18,8 @@ import { issueVerification, hashPassword, GENERIC_REGISTER } from '../auth/auth.
 import { emails } from '../../utils/mailer.js';
 import env from '../../config/env.js';
 import { sanitizeImage } from '../uploads/uploads.routes.js';
-import { Community, Membership, CommunityDocument, CommunityPost, OPEN_STATUSES, COMMUNITY_POST_KINDS } from './models.js';
-import { activeMembershipFilter, communityAccess, isManagerOf, managedCommunityIds, notifyManagers } from './access.js';
+import { Community, Membership, CommunityDocument, CommunityPost, OPEN_STATUSES, COMMUNITY_POST_KINDS, APPROVED } from './models.js';
+import { activeMembershipFilter, communityAccess, isManagerOf, isStaffOf, managedCommunityIds, notifyManagers } from './access.js';
 
 const r = Router();
 const oid = z.string().refine(mongoose.isValidObjectId, 'Invalid id');
@@ -30,10 +30,11 @@ const clientUrl = (path) => new URL(path, env.CLIENT_URL).toString();
 /* ------------------------------------------------------------- validation */
 const phone = z.string().trim().max(24).transform((v) => v.replace(/[\s-]/g, '')).refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid phone number, e.g. 01712-345678');
 const day = z.coerce.date({ error: 'Enter a valid date' });
+const nid = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,30}$/, 'Enter your NID, birth registration or passport number');
 const residence = z.object({
   communityId: oid,
   phone,
-  nid: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,30}$/, 'Enter your NID, birth registration or passport number'),
+  nid: nid.optional(), // may be omitted when it was already given at registration
   unit: clean(z.string().trim().min(1, 'Enter your apartment or unit number').max(30)),
   address: clean(z.string().trim().min(5, 'Enter your full address').max(300)),
   ownerName: clean(z.string().trim().min(2, 'Enter the owner’s name').max(80)),
@@ -49,9 +50,16 @@ const checkDates = (v, ctx) => {
   if (v.rentalEnd && v.rentalEnd < new Date()) ctx.addIssue({ code: 'custom', path: ['rentalEnd'], message: 'The end date has already passed' });
 };
 const applicationSchema = residence.strict().superRefine(checkDates);
-const joinSchema = residence.extend({
+
+/* Resident registration (signed out): the account plus home details, but no building, proof of
+   residence or rental end date: those belong to the building application made after signing in.
+   Strict, so a request that sends them anyway is refused rather than silently stored. */
+const registrationSchema = z.strictObject({
   name: personName, email: emailField, password: passwordField, lang: z.enum(['en', 'bn']).default('en'),
-}).strict().superRefine(checkDates);
+  phone, nid,
+  unit: residence.shape.unit, address: residence.shape.address, ownerName: residence.shape.ownerName, ownerContact: residence.shape.ownerContact,
+  rentalStart: day.refine((d) => d <= new Date(Date.now() + 365 * 864e5), 'The start date is too far in the future'),
+});
 
 /* -------------------------------------------------------- multipart input
    Applications arrive as multipart: a JSON "data" field plus an optional "proof" file. */
@@ -84,7 +92,7 @@ async function storeDocument(owner, community, file) {
 }
 
 async function loadCommunityForApplication(communityId) {
-  const c = await Community.findOne({ _id: communityId, active: true });
+  const c = await Community.findOne({ _id: communityId, active: true, approval: APPROVED });
   if (!c) throw errors.badRequest('Choose a building from the list.', 'VALIDATION_ERROR', { fields: { communityId: 'Choose a building from the list' } });
   return c;
 }
@@ -92,11 +100,17 @@ async function loadCommunityForApplication(communityId) {
 const applicationFields = (b) => ({
   phone: b.phone, unit: b.unit, address: b.address, ownerName: b.ownerName, ownerContact: b.ownerContact,
   rentalStart: b.rentalStart, rentalEnd: b.rentalEnd, notes: b.notes,
-  nidSealed: sealText(b.nid), nidLast4: b.nid.replace(/[^A-Z0-9]/g, '').slice(-4),
+  ...(b.nid ? { nidSealed: sealText(b.nid), nidLast4: b.nid.replace(/[^A-Z0-9]/g, '').slice(-4) } : { nidSealed: b.nidSealed, nidLast4: b.nidLast4 }),
 });
 
 async function createApplication(user, body, file) {
   const community = await loadCommunityForApplication(body.communityId);
+  if (!body.nid) {
+    // Reuse the ID number given at registration (it never leaves the server unencrypted)
+    const saved = await User.findById(user._id).select('+residence.nidSealed residence.nidLast4').lean();
+    if (!saved?.residence?.nidSealed) throw errors.badRequest('Enter your ID number.', 'VALIDATION_ERROR', { fields: { nid: 'Enter your NID, birth registration or passport number' } });
+    body = { ...body, nidSealed: saved.residence.nidSealed, nidLast4: saved.residence.nidLast4 };
+  }
   if (await Membership.exists({ user: user._id, community: community._id, status: { $in: OPEN_STATUSES } })) {
     throw errors.conflict('You already have an application or membership for this building.', 'ALREADY_APPLIED');
   }
@@ -138,27 +152,32 @@ function presentApplication(m, { forManager = false } = {}) {
 // Buildings people can apply to (names and areas only: nothing private)
 r.get('/directory', validate({ query: z.object({ q: z.string().trim().max(80).optional() }) }), async (req, res) => {
   const { q } = req.valid.query;
-  const filter = { active: true, ...(q && q.length >= 2 && { $text: { $search: q } }) };
+  const filter = { active: true, approval: APPROVED, ...(q && q.length >= 2 && { $text: { $search: q } }) };
   const rows = await Community.find(filter).sort({ name: 1 }).limit(100).select('name areaName address requireProof').lean();
   res.json({ communities: rows.map((c) => ({ id: c._id, name: c.name, areaName: c.areaName, address: c.address, requireProof: c.requireProof })) });
 });
 
-// Signed-out applicants: create the account and the application together.
+// Resident registration (signed out): creates the account and keeps the home details for the
+// building application they make after signing in. Always the resident role.
 // Same response whether or not the email is already registered (no account enumeration).
-r.post('/join', authLimiter, multipart, validate({ body: joinSchema }), async (req, res) => {
+r.post('/join', authLimiter, validate({ body: registrationSchema }), async (req, res) => {
   const b = req.body;
-  await loadCommunityForApplication(b.communityId);
   await assertNotPwned(b.password);
   const existing = await User.findOne({ email: b.email });
   if (existing) {
-    if (existing.emailVerified) await emails.alreadyRegistered(existing, clientUrl('/login?next=/join'), clientUrl('/forgot-password'));
+    if (existing.emailVerified) await emails.alreadyRegistered(existing, clientUrl('/login?next=/communities'), clientUrl('/forgot-password'));
     else await issueVerification(existing);
     return res.status(201).json(GENERIC_REGISTER);
   }
-  const user = new User({ name: b.name, email: b.email, lang: b.lang, role: 'resident', passwordHash: await hashPassword(b.password) });
+  const user = new User({
+    name: b.name, email: b.email, lang: b.lang, role: 'resident', passwordHash: await hashPassword(b.password),
+    residence: {
+      phone: b.phone, unit: b.unit, address: b.address, ownerName: b.ownerName, ownerContact: b.ownerContact, rentalStart: b.rentalStart,
+      nidSealed: sealText(b.nid), nidLast4: b.nid.replace(/[^A-Z0-9]/g, '').slice(-4),
+    },
+  });
   await issueVerification(user); // saves the user
-  await createApplication(user, b, req.file);
-  audit(req, 'register', { user: user._id, meta: { role: 'resident', via: 'building application' } });
+  audit(req, 'register', { user: user._id, meta: { role: 'resident', via: 'resident registration' } });
   res.status(201).json(GENERIC_REGISTER);
 });
 
@@ -174,9 +193,10 @@ r.post('/applications', requireVerified, postLimiter, multipart, validate({ body
 
 // My applications and memberships, plus the buildings I manage
 r.get('/mine', async (req, res) => {
-  const [apps, managing] = await Promise.all([
+  const [apps, managing, me] = await Promise.all([
     Membership.find({ user: req.user._id }).sort({ updatedAt: -1 }).populate('community').lean(),
-    Community.find(req.user.role === 'admin' ? { active: true } : { managers: req.user._id, active: true }).sort({ name: 1 }).lean(),
+    Community.find(req.user.role === 'admin' ? { active: true, approval: APPROVED } : { active: true, $or: [{ managers: req.user._id }, { caretakers: req.user._id }] }).sort({ name: 1 }).lean(),
+    User.findById(req.user._id).select('residence').lean(),
   ]);
   const pendingCounts = await Membership.aggregate([
     { $match: { community: { $in: managing.map((c) => c._id) }, status: 'pending' } },
@@ -184,7 +204,13 @@ r.get('/mine', async (req, res) => {
   ]);
   res.json({
     applications: apps.map((m) => presentApplication(m)),
-    managing: managing.map((c) => ({ ...presentCommunity(c), pending: pendingCounts.find((x) => x._id.equals(c._id))?.n ?? 0 })),
+    managing: managing.map((c) => ({
+      ...presentCommunity(c), approval: c.approval ?? 'approved', approvalNote: c.approval === 'rejected' ? c.approvalNote : undefined,
+      myRole: isManagerOf(c, req.user) ? 'owner' : 'caretaker',
+      pending: pendingCounts.find((x) => x._id.equals(c._id))?.n ?? 0,
+    })),
+    // Home details from registration, to pre-fill an application (the ID number only as "on file")
+    residence: me?.residence?.unit ? { ...me.residence, nidOnFile: Boolean(me.residence.nidLast4), nidLast4: undefined } : null,
   });
 });
 
@@ -219,8 +245,8 @@ r.delete('/applications/:id', validate({ params: idParams }), async (req, res) =
 
 // The proof document: only its owner, the building's managers and admins
 r.get('/applications/:id/document', validate({ params: idParams }), async (req, res) => {
-  const m = await Membership.findById(req.valid.params.id).populate('community', 'managers');
-  const allowed = m && (m.user.equals(req.user._id) || isManagerOf(m.community, req.user));
+  const m = await Membership.findById(req.valid.params.id).populate('community', 'managers caretakers');
+  const allowed = m && (m.user.equals(req.user._id) || isStaffOf(m.community, req.user));
   if (!allowed) throw errors.notFound('Document not found');
   const doc = m.document && await CommunityDocument.findById(m.document).select('+data');
   if (!doc) throw errors.notFound('This document was removed after the application was decided.');
@@ -253,7 +279,7 @@ r.get('/manage/applications', validate({ query: manageQuery }), async (req, res)
 
 async function loadManaged(req) {
   const m = await Membership.findById(req.valid.params.id).populate('community').populate('user', 'name email avatarUrl emailVerified createdAt');
-  if (!m || !isManagerOf(m.community, req.user)) throw errors.notFound('Application not found'); // other buildings' applicants stay invisible
+  if (!m || m.community.approval !== 'approved' || !isStaffOf(m.community, req.user)) throw errors.notFound('Application not found'); // other buildings' applicants stay invisible
   return m;
 }
 
@@ -326,13 +352,14 @@ async function managersFrom(emailsList) {
 }
 
 const presentAdmin = async (c) => ({
-  ...presentCommunity(c), active: c.active, code: c.code,
-  managers: (await User.find({ _id: { $in: c.managers } }).select('name email role').lean()).map((u) => ({ id: u._id, name: u.name, email: u.email, role: u.role })),
+  ...presentCommunity(c), active: c.active, code: c.code, approval: c.approval ?? 'approved', approvalNote: c.approvalNote, createdAt: c.createdAt,
+  caretakers: (await User.find({ _id: { $in: c.caretakers ?? [] } }).select('name email').lean()).map((u) => ({ id: u._id, name: u.name, email: u.email })),
+  managers: (await User.find({ _id: { $in: c.managers } }).select('name email role emailVerified').lean()).map((u) => ({ id: u._id, name: u.name, email: u.email, role: u.role, emailVerified: u.emailVerified })),
   counts: Object.fromEntries((await Membership.aggregate([{ $match: { community: c._id } }, { $group: { _id: '$status', n: { $sum: 1 } } }])).map((x) => [x._id, x.n])),
 });
 
 r.get('/admin', requirePermission('communities:admin'), async (_req, res) => {
-  const rows = await Community.find({}).sort({ name: 1 }).lean();
+  const rows = await Community.find({}).sort({ approval: -1, name: 1 }).lean(); // 'pending' sorts before 'approved'
   res.json({ communities: await Promise.all(rows.map(presentAdmin)) });
 });
 
@@ -345,13 +372,39 @@ r.post('/admin', requirePermission('communities:admin'), validate({ body: commun
   res.status(201).json({ community: await presentAdmin(c.toObject()) });
 });
 
-r.patch('/admin/:id', requirePermission('communities:admin'), validate({ params: idParams, body: communityBody.partial().extend({ active: z.boolean().optional() }) }), async (req, res) => {
+r.patch('/admin/:id', requirePermission('communities:admin'), validate({
+  params: idParams,
+  // Every field optional with *no* defaults: a partial update must not reset what it doesn't mention
+  body: z.strictObject({
+    name: communityBody.shape.name.optional(),
+    address: z.string().trim().min(5, 'Enter the full address').max(300).optional(),
+    areaName: z.string().trim().max(120).optional(),
+    description: clean(z.string().trim().max(500)).optional(),
+    requireProof: z.boolean().optional(),
+    managerEmails: z.array(emailField).max(10).optional(),
+    active: z.boolean().optional(),
+    approval: z.enum(['approved', 'rejected']).optional(), // decide an owner's request
+    approvalNote: clean(z.string().trim().max(500)).optional(),
+  }).refine((v) => v.approval !== 'rejected' || (v.approvalNote ?? '').length >= 5, { path: ['approvalNote'], message: 'Tell the owner why (at least a few words)' }),
+}), async (req, res) => {
   const c = await Community.findById(req.valid.params.id);
   if (!c) throw errors.notFound('Building not found');
-  const { managerEmails, ...fields } = req.body;
+  const { managerEmails, approval, ...fields } = req.body;
   Object.assign(c, fields);
   if (managerEmails) c.managers = await managersFrom(managerEmails);
+  const decided = approval && approval !== c.approval;
+  if (approval === 'approved' && decided && !(await User.exists({ _id: { $in: c.managers }, emailVerified: true }))) {
+    throw errors.conflict('The owner hasn’t confirmed their email yet.', 'EMAIL_NOT_VERIFIED');
+  }
+  if (approval) c.approval = approval;
   await c.save();
+  if (decided) {
+    const message = approval === 'approved'
+      ? `${c.name} is approved. You can now verify its residents and add caretakers.`
+      : `${c.name} wasn’t approved: “${c.approvalNote}”`;
+    for (const owner of c.managers) notify({ user: owner, actor: req.user._id, type: 'community_update', ref: c._id, link: '/communities', message });
+    audit(req, 'community_decided', { actor: req.user._id, meta: { community: String(c._id), action: `building_${approval}` } });
+  }
   res.json({ community: await presentAdmin(c.toObject()) });
 });
 
@@ -379,7 +432,7 @@ r.get('/:id/posts', validate({ params: idParams, query: z.object({ kind: z.enum(
     posts: rows.map((p) => ({
       id: p._id, kind: p.kind, title: p.title, text: p.text, event: p.event?.startsAt ? p.event : undefined, pinned: p.pinned, createdAt: p.createdAt,
       author: p.author ? { id: p.author._id, name: p.author.name, avatarUrl: p.author.avatarUrl } : { name: 'Former resident' },
-      canDelete: role === 'manager' || String(p.author?._id) === String(req.user._id),
+      canDelete: role !== 'member' || String(p.author?._id) === String(req.user._id),
     })),
   });
 });
@@ -399,8 +452,9 @@ r.post('/:id/posts', postLimiter, validate({
   }),
 }), async (req, res) => {
   const { community, role } = await gate(req);
-  if (req.body.kind === 'announcement' && role !== 'manager') throw errors.forbidden('Only the building’s managers can post announcements.', 'MANAGERS_ONLY');
-  const p = await CommunityPost.create({ ...req.body, pinned: role === 'manager' ? Boolean(req.body.pinned) : false, community: community._id, author: req.user._id });
+  const staff = role !== 'member'; // owner or caretaker
+  if (req.body.kind === 'announcement' && !staff) throw errors.forbidden('Only the building’s owner or caretakers can post announcements.', 'MANAGERS_ONLY');
+  const p = await CommunityPost.create({ ...req.body, pinned: staff ? Boolean(req.body.pinned) : false, community: community._id, author: req.user._id });
   if (p.kind === 'announcement') {
     const members = await Membership.find({ community: community._id, ...activeMembershipFilter() }).distinct('user');
     for (const u of members) notify({ user: u, actor: req.user._id, type: 'community_update', ref: p._id, link: `/communities/${community._id}`, message: `${community.name}: ${p.title || p.text.slice(0, 80)}` });
@@ -412,22 +466,60 @@ r.delete('/:id/posts/:postId', validate({ params: z.strictObject({ id: oid, post
   const { community, role } = await gate(req);
   const p = await CommunityPost.findOne({ _id: req.valid.params.postId, community: community._id });
   if (!p) throw errors.notFound('Post not found');
-  if (role !== 'manager' && !p.author.equals(req.user._id)) throw errors.forbidden();
+  if (role === 'member' && !p.author.equals(req.user._id)) throw errors.forbidden();
   await p.deleteOne();
   res.status(204).end();
 });
 
-// Residents directory: names for everyone, units only for managers
+// Residents directory: names for everyone, units only for the owner and caretakers
 r.get('/:id/residents', validate({ params: idParams }), async (req, res) => {
   const { community, role } = await gate(req);
+  const staffView = role !== 'member';
   const rows = await Membership.find({ community: community._id, ...activeMembershipFilter() }).sort({ verifiedAt: -1 }).limit(500).populate('user', 'name avatarUrl').lean();
   res.json({
     residents: rows.filter((m) => m.user).map((m) => ({
       id: m.user._id, name: m.user.name, avatarUrl: m.user.avatarUrl, since: m.verifiedAt,
-      ...(role === 'manager' && { unit: m.unit, residentId: m.residentId, membershipId: m._id, rentalEnd: m.rentalEnd }),
+      ...(staffView && { unit: m.unit, residentId: m.residentId, membershipId: m._id, rentalEnd: m.rentalEnd }),
     })),
     managers: (await User.find({ _id: { $in: community.managers } }).select('name avatarUrl').lean()).map((u) => ({ id: u._id, name: u.name, avatarUrl: u.avatarUrl })),
+    caretakers: (await User.find({ _id: { $in: community.caretakers ?? [] } }).select('name avatarUrl email').lean())
+      .map((u) => ({ id: u._id, name: u.name, avatarUrl: u.avatarUrl, ...(role === 'manager' && { email: u.email }) })),
+    canManageTeam: role === 'manager',
   });
+});
+
+/* ------------------------------------------- owners only: team & settings */
+async function ownerGate(req) {
+  const access = await gate(req);
+  if (access.role !== 'manager') throw errors.forbidden('Only the building’s owner can do that.', 'OWNER_ONLY'); // caretakers can't add staff or change settings
+  return access;
+}
+
+// Add a caretaker by the email of their caretaker account
+r.post('/:id/caretakers', commentLimiter, validate({ params: idParams, body: z.strictObject({ email: emailField }) }), async (req, res) => {
+  const { community } = await ownerGate(req);
+  const u = await User.findOne({ email: req.body.email, emailVerified: true, status: 'active' }).select('name role');
+  if (!u || u.role !== 'caretaker') throw errors.badRequest('No confirmed caretaker account uses that email. Ask them to sign up as a Caretaker first.', 'VALIDATION_ERROR', { fields: { email: 'No confirmed caretaker account with this email' } });
+  if (community.caretakers.some((x) => x.equals(u._id))) throw errors.conflict('They are already a caretaker here.', 'ALREADY_CARETAKER');
+  community.caretakers.push(u._id);
+  await community.save();
+  notify({ user: u._id, actor: req.user._id, type: 'community_update', ref: community._id, link: `/communities/${community._id}`, message: `You were added as a caretaker of ${community.name}` });
+  audit(req, 'community_decided', { user: u._id, actor: req.user._id, meta: { community: String(community._id), action: 'caretaker_added' } });
+  res.status(201).json({ caretaker: { id: u._id, name: u.name, email: req.body.email } });
+});
+
+r.delete('/:id/caretakers/:userId', validate({ params: z.strictObject({ id: oid, userId: oid }) }), async (req, res) => {
+  const { community } = await ownerGate(req);
+  community.caretakers = community.caretakers.filter((x) => String(x) !== req.valid.params.userId);
+  await community.save();
+  res.status(204).end();
+});
+
+r.patch('/:id/settings', validate({ params: idParams, body: z.strictObject({ requireProof: z.boolean().optional(), description: clean(z.string().trim().max(500)).optional() }) }), async (req, res) => {
+  const { community } = await ownerGate(req);
+  Object.assign(community, req.body);
+  await community.save();
+  res.json({ community: presentCommunity(community) });
 });
 
 export default r;

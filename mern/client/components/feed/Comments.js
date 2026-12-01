@@ -57,7 +57,7 @@ function Comment({ c, onReply, onDelete, onChange, isReply }) {
       <div className="comment-main">
         <div className="comment-bubble">
           <strong>{c.author.name}</strong>
-          {c.author.role !== 'resident' && <span className="comment-role">{c.author.role === 'provider' ? 'Provider' : c.author.role === 'moderator' ? 'Moderator' : 'Admin'}</span>}
+          {c.author.role !== 'resident' && <span className="comment-role">{{ provider: 'Provider', caretaker: 'Caretaker', owner: 'Building owner', moderator: 'Moderator' }[c.author.role] ?? 'Admin'}</span>}
           <p>{c.text}</p>
           {c.reactionTotal > 0 && <span className="comment-likes" title={`${c.reactionTotal} like${c.reactionTotal === 1 ? '' : 's'}`}>👍 {c.reactionTotal}</span>}
         </div>

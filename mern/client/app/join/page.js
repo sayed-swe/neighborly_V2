@@ -45,17 +45,24 @@ function Join() {
           {done ? (
             <div className="join-done" role="status">
               <span className="auth-state-ico"><MailCheck size={30} /></span>
-              <h2>Registration submitted</h2>
-              <StatusSteps status="pending" />
-              <Alert kind="info" title="Pending verification">{PENDING_MESSAGE}</Alert>
               {done.email ? (
                 <>
-                  <p>We’ve sent a confirmation link to <strong className="text-ink">{done.email}</strong>. Confirm your email so the owner can see your application; it expires in 24 hours.</p>
-                  <p className="small muted">Already have a Neighborly account with this email? Sign in and apply from there instead.</p>
-                  <Link className="btn btn-primary" href="/login">Go to sign in</Link>
+                  <h2>Check your email</h2>
+                  <p>If this email can be registered, we’ve sent a confirmation link to <strong className="text-ink">{done.email}</strong>. It expires in 24 hours.</p>
+                  <ol className="small muted" style={{ textAlign: 'left', paddingLeft: 20 }}>
+                    <li>Confirm your email to sign in.</li>
+                    <li>Choose your building. Your home details are already filled in.</li>
+                    <li>The building’s owner verifies you, then its private space opens.</li>
+                  </ol>
+                  <Link className="btn btn-primary" href="/login?next=/join">Go to sign in</Link>
                 </>
               ) : (
-                <Link className="btn btn-primary" href="/communities">See your application status</Link>
+                <>
+                  <h2>Application submitted</h2>
+                  <StatusSteps status="pending" />
+                  <Alert kind="info" title="Pending verification">{PENDING_MESSAGE}</Alert>
+                  <Link className="btn btn-primary" href="/communities">See your application status</Link>
+                </>
               )}
             </div>
           ) : (
