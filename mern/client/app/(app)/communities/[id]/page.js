@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Building2, CalendarDays, ClipboardCheck, IdCard, Lock, Megaphone, MapPin, MessageSquare, Pin, Trash2, Users } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardCheck, IdCard, Lock, Megaphone, MapPin, MessageSquare, Pin, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { Alert, Avatar, Button, Field, Spinner, useToast } from '@/components/ui';
@@ -90,14 +90,64 @@ function Posts({ id, kind, isManager }) {
   );
 }
 
-function Residents({ id }) {
+/** Owner only: add caretakers by the email of their caretaker account, remove them, and building settings. */
+function Team({ id, caretakers, requireProof, onChange }) {
+  const toast = useToast();
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function add(e) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      await api.post(`/communities/${id}/caretakers`, { email: email.trim() });
+      toast('Caretaker added'); setEmail(''); onChange();
+    } catch (err) { const p = parseError(err); setError(p.fields?.email ?? p.message); }
+    setBusy(false);
+  }
+  async function remove(c) {
+    if (!window.confirm(`Remove ${c.name} as a caretaker? They lose access to this building straight away.`)) return;
+    try { await api.delete(`/communities/${id}/caretakers/${c.id}`); toast('Caretaker removed'); onChange(); } catch (err) { toast(parseError(err).message, 'error'); }
+  }
+  async function toggleProof(e) {
+    try { await api.patch(`/communities/${id}/settings`, { requireProof: e.target.checked }); toast('Settings saved'); onChange(); } catch (err) { toast(parseError(err).message, 'error'); }
+  }
+  return (
+    <section className="card card-pad" style={{ marginBottom: 16 }}>
+      <h2 className="card-title">Caretakers</h2>
+      <p className="small muted">Caretakers can verify residents and post announcements for this building only. They can’t add staff or change settings.</p>
+      {caretakers.length > 0 && (
+        <ul className="people-list bres">{caretakers.map((c) => (
+          <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Link href={`/u/${c.id}`} style={{ flex: 1 }}><Avatar user={c} size={36} /><span><strong>{c.name}</strong><span className="tiny muted">{c.email}</span></span></Link>
+            <button className="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => remove(c)}><X size={16} /></button>
+          </li>
+        ))}</ul>
+      )}
+      <form onSubmit={add} noValidate style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 8 }}>
+        <div style={{ flex: '1 1 220px' }}><Field label="Caretaker’s email" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error}
+          hint="They must have a confirmed Caretaker account." placeholder="caretaker@example.com" /></div>
+        <Button type="submit" className="btn btn-sm" style={{ marginTop: 28 }} loading={busy} disabled={!email.trim()}><UserPlus size={15} /> Add</Button>
+      </form>
+      <label className="check" style={{ marginTop: 14 }}><input type="checkbox" checked={requireProof} onChange={toggleProof} /> <span>Applicants must upload proof of residence</span></label>
+    </section>
+  );
+}
+
+function Residents({ id, requireProof, onSettings }) {
   const [data, setData] = useState(null);
-  useEffect(() => { api.get(`/communities/${id}/residents`).then(({ data: d }) => setData(d)).catch(() => setData({ residents: [], managers: [] })); }, [id]);
+  const load = useCallback(() => api.get(`/communities/${id}/residents`).then(({ data: d }) => setData(d)).catch(() => setData({ residents: [], managers: [], caretakers: [] })), [id]);
+  useEffect(() => { load(); }, [load]);
   if (!data) return <div className="page-loader" style={{ minHeight: 160 }}><Spinner /></div>;
   return (
+    <>
+    {data.canManageTeam && <Team id={id} caretakers={data.caretakers ?? []} requireProof={requireProof} onChange={() => { load(); onSettings(); }} />}
     <section className="card card-pad">
       <h2 className="card-title">Managed by</h2>
-      <ul className="people-list bres">{data.managers.map((m) => <li key={m.id}><Link href={`/u/${m.id}`}><Avatar user={m} size={36} /><span><strong>{m.name}</strong><span className="tiny muted">Owner or manager</span></span></Link></li>)}</ul>
+      <ul className="people-list bres">
+        {data.managers.map((m) => <li key={m.id}><Link href={`/u/${m.id}`}><Avatar user={m} size={36} /><span><strong>{m.name}</strong><span className="tiny muted">Building owner</span></span></Link></li>)}
+        {!data.canManageTeam && (data.caretakers ?? []).map((m) => <li key={m.id}><Link href={`/u/${m.id}`}><Avatar user={m} size={36} /><span><strong>{m.name}</strong><span className="tiny muted">Caretaker</span></span></Link></li>)}
+      </ul>
       <h2 className="card-title" style={{ marginTop: 18 }}>{data.residents.length} verified resident{data.residents.length === 1 ? '' : 's'}</h2>
       {data.residents.length === 0 ? <p className="small muted">No verified residents yet.</p> : (
         <ul className="people-list bres">
@@ -108,6 +158,7 @@ function Residents({ id }) {
         </ul>
       )}
     </section>
+    </>
   );
 }
 
@@ -116,7 +167,8 @@ export default function CommunitySpace() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('announcement');
-  useEffect(() => { api.get(`/communities/${id}`).then(({ data: d }) => setData(d)).catch((e) => setError(parseError(e))); }, [id]);
+  const load = useCallback(() => api.get(`/communities/${id}`).then(({ data: d }) => setData(d)).catch((e) => setError(parseError(e))), [id]);
+  useEffect(() => { load(); }, [load]);
 
   if (error) {
     return (
@@ -132,7 +184,7 @@ export default function CommunitySpace() {
   }
   if (!data) return <div className="page-loader"><Spinner size={26} /></div>;
   const { community: c, me } = data;
-  const isManager = me.role === 'manager';
+  const isManager = me.role === 'manager' || me.role === 'caretaker'; // building staff; owner-only actions are checked by the API
 
   return (
     <div className="fpage">
@@ -153,7 +205,7 @@ export default function CommunitySpace() {
       <nav className="admin-tabs" aria-label="Building sections">
         {TABS.map(([k, label, Icon]) => <button key={k} className={`tab-btn ${tab === k ? 'is-active' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon size={16} /> {label}</button>)}
       </nav>
-      {tab === 'residents' ? <Residents id={c.id} /> : <Posts key={tab} id={c.id} kind={tab} isManager={isManager} />}
+      {tab === 'residents' ? <Residents id={c.id} requireProof={c.requireProof ?? true} onSettings={load} /> : <Posts key={tab} id={c.id} kind={tab} isManager={isManager} />}
     </div>
   );
 }
