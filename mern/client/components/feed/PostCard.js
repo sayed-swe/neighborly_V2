@@ -16,7 +16,7 @@ import ReportModal from './ReportModal';
 import ItemDetails from './ItemDetails';
 import { bnDigits, useLang } from '@/lib/i18n';
 
-const ROLE_TAG = { provider: 'Service provider', moderator: 'Moderator', admin: 'Admin' };
+const ROLE_TAG = { provider: 'Service provider', caretaker: 'Caretaker', owner: 'Building owner', moderator: 'Moderator', admin: 'Admin' };
 
 function Byline({ post, link = true }) {
   const cat = CATEGORIES[post.category];

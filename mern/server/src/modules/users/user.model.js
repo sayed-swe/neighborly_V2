@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 
-export const ROLES = ['resident', 'provider', 'moderator', 'admin'];
-export const SELF_SIGNUP_ROLES = ['resident', 'provider'];
+// caretaker and owner are building-staff accounts: they act only on the buildings they are linked to
+export const ROLES = ['resident', 'provider', 'caretaker', 'owner', 'moderator', 'admin'];
+// moderator and admin can never be chosen at sign-up; they are granted by an admin
+export const SELF_SIGNUP_ROLES = ['resident', 'provider', 'caretaker', 'owner'];
 export const SERVICE_CATEGORIES = [
   'electrician', 'plumber', 'cleaning', 'tutoring', 'carpentry', 'painting',
   'appliance-repair', 'beauty', 'catering', 'moving', 'it-support', 'other',
@@ -31,6 +33,18 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: ['active', 'suspended'], default: 'active', index: true },
     bio: { type: String, trim: true, maxlength: 280, default: '' },
     lang: { type: String, enum: ['en', 'bn'], default: 'en' }, // language for emails
+    // Home details given at resident registration; pre-fill the building application later.
+    // The ID number is encrypted and never returned.
+    residence: {
+      phone: { type: String, maxlength: 20 },
+      unit: { type: String, maxlength: 30 },
+      address: { type: String, maxlength: 300 },
+      ownerName: { type: String, maxlength: 80 },
+      ownerContact: { type: String, maxlength: 120 },
+      rentalStart: Date,
+      nidSealed: { type: Buffer, select: false },
+      nidLast4: { type: String, maxlength: 4 },
+    },
     avatarUrl: { type: String, maxlength: 500 },
 
     // Sign-in methods. Google-created accounts have no password until they set one via reset.
@@ -87,6 +101,7 @@ const userSchema = new mongoose.Schema(
         delete ret.tokenVersion;
         delete ret.googleId;
         if (ret.location) delete ret.location.home;
+        if (ret.residence) delete ret.residence.nidSealed;
         return ret;
       },
     },

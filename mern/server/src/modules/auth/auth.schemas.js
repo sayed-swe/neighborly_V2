@@ -28,10 +28,19 @@ export const registerSchema = z
     role: z.enum(SELF_SIGNUP_ROLES).default('resident'), // moderator/admin can never be self-selected
     businessName: z.string().trim().min(2).max(80).optional(),
     serviceCategory: z.enum(SERVICE_CATEGORIES).optional(),
+    // Building owners name the building they own; it waits for an admin's approval
+    buildingName: z.string().trim().min(2, 'Enter the building or apartment name').max(100).optional(),
+    buildingAddress: z.string().trim().min(5, 'Enter the building’s full address').max(300).optional(),
     acceptTerms: z.literal(true, { error: 'You must accept the terms' }),
     lang: z.enum(['en', 'bn']).default('en'), // the language they signed up in: used for emails
   })
   .superRefine((v, ctx) => {
+    if (v.role === 'owner') {
+      if (!v.buildingName) ctx.addIssue({ code: 'custom', path: ['buildingName'], message: 'Enter the building or apartment name' });
+      if (!v.buildingAddress) ctx.addIssue({ code: 'custom', path: ['buildingAddress'], message: 'Enter the building’s full address' });
+    }
+    if (v.role !== 'owner' && (v.buildingName || v.buildingAddress)) ctx.addIssue({ code: 'custom', path: ['buildingName'], message: 'Only building owners register a building' });
+    if (v.role !== 'provider' && (v.businessName || v.serviceCategory)) ctx.addIssue({ code: 'custom', path: ['businessName'], message: 'Only local businesses have a business profile' });
     if (v.role === 'provider') {
       if (!v.businessName) ctx.addIssue({ code: 'custom', path: ['businessName'], message: 'Business name is required' });
       if (!v.serviceCategory) ctx.addIssue({ code: 'custom', path: ['serviceCategory'], message: 'Pick a service category' });
