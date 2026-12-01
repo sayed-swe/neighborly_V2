@@ -32,6 +32,7 @@ import { saveImage, UPLOAD_DIR } from '../modules/uploads/storage.js';
 import { approximate, distanceKm, point } from '../utils/geo.js';
 import { identicon, placeholderPhoto } from './community/syntheticImages.js';
 import * as D from './community/data.js';
+import { seedBuildings, removeBuildings } from './community/buildings.js';
 
 export const DOMAIN = '@community.neighborly.test';
 export const PASSWORD = 'demo-pass-2026';
@@ -70,6 +71,7 @@ async function reset(ids) {
     const m = /^\/api\/uploads\/([a-f0-9]{32}\.(?:png|jpg))$/.exec(url ?? '');
     if (m) await fs.rm(path.join(UPLOAD_DIR, m[1]), { force: true });
   }
+  await removeBuildings(ids);
   const posts = await Post.find({ author: { $in: ids } }).distinct('_id');
   const comments = await Comment.find({ $or: [{ author: { $in: ids } }, { post: { $in: posts } }] }).distinct('_id');
   const services = await Service.find({ provider: { $in: ids } }).distinct('_id');
@@ -547,6 +549,10 @@ async function build() {
   ev('login_failed', locked, NOW - 30 * HOUR); ev('login_failed', locked, NOW - 29.9 * HOUR); ev('account_locked', locked, NOW - 29.8 * HOUR);
   await AuditEvent.collection.insertMany(events);
   console.log(`🧾 ${events.length} audit events`);
+
+  /* ---- private buildings: managers, verified residents, applications, posts ---- */
+  const b = await seedBuildings({ rand, pick, active, admin, NOW });
+  console.log(`🏢 ${b.buildings} private buildings · ${b.members} verified residents (plus waiting, info-requested, rejected and expired applications)`);
 
   return { users, residents, providers, mods, admin };
 }

@@ -48,6 +48,6 @@ describe('event reminders', () => {
     expect((await request(app).get('/api/jobs/event-reminders').set('Authorization', 'Bearer wrong')).status).toBe(401);
     const ok = await request(app).get('/api/jobs/event-reminders').set('Authorization', 'Bearer a-long-random-cron-secret');
     expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ events: 0, people: 0 });
+    expect(ok.body).toEqual({ events: 0, people: 0, communities: { expired: 0, documentsPurged: 0 } }); // the same cron runs building housekeeping
   });
 });

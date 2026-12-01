@@ -22,9 +22,9 @@ const RESET_TTL_MS = 3600_000;
 const DUMMY_HASH = bcrypt.hashSync('timing-equaliser-password', env.BCRYPT_ROUNDS);
 
 const clientUrl = (path) => new URL(path, env.CLIENT_URL).toString();
-const hashPassword = (pw) => bcrypt.hash(pw, env.BCRYPT_ROUNDS);
+export const hashPassword = (pw) => bcrypt.hash(pw, env.BCRYPT_ROUNDS);
 
-async function issueVerification(user) {
+export async function issueVerification(user) {
   const token = randomToken();
   user.emailVerifyTokenHash = sha256(token);
   user.emailVerifyExpires = new Date(Date.now() + VERIFY_TTL_MS);
@@ -43,7 +43,7 @@ async function signIn(req, res, user, status = 200) {
 }
 
 // The response is identical whether or not the email exists.
-const GENERIC_REGISTER = { message: 'Check your inbox for a link to confirm your email.' };
+export const GENERIC_REGISTER = { message: 'Check your inbox for a link to confirm your email.' };
 
 export async function register(req, res) {
   const { name, email, password, role, businessName, serviceCategory, lang } = req.body;
@@ -85,6 +85,8 @@ export async function verifyEmail(req, res) {
   user.emailVerifyExpires = undefined;
   await user.save();
   audit(req, 'email_verified', { user: user._id });
+  // Building applications made while signed out become reviewable once the email is confirmed
+  import('../communities/access.js').then((m) => m.onEmailVerified(user)).catch((e) => console.error('community notify failed', e.message));
   await signIn(req, res, user); // the link proves inbox ownership, so sign them straight in
 }
 
