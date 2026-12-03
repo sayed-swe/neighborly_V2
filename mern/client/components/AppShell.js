@@ -8,7 +8,7 @@ import { SEVERITY } from '@/lib/categories';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '@/lib/AuthProvider';
 import { can, ROLE_LABELS } from '@/lib/permissions';
-import { NAV } from '@/lib/features';
+import { COMMUNITY_RADIUS_KM, NAV } from '@/lib/features';
 import Logo from './Logo';
 import { Avatar } from './ui';
 import { useT } from '@/lib/i18n';
@@ -104,7 +104,7 @@ export default function AppShell({ children }) {
           <Link href="/settings?tab=location" className="area-pill" title={t('Change your home area')}>
             <MapPin size={16} />
             <span className="area-pill-name">{user.location?.areaName ?? t('Set your area')}</span>
-            <span className="area-pill-r">{t('{n} km', { n: user.location?.radiusKm ?? 3 })}</span>
+            <span className="area-pill-r">{t('{n} km', { n: COMMUNITY_RADIUS_KM })}</span>
           </Link>
           <div className="top-actions">
             <Link href="/messages" className="top-icon" aria-label={messages ? t('Messages, {n} unread', { n: messages }) : t('Messages')}>

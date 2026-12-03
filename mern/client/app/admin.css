@@ -81,3 +81,7 @@
 .report blockquote p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-top: 4px; border-top: 1px solid var(--line); margin-top: 2px; }
 .mod-speed dd.is-late { color: var(--danger); }
+
+/* Users: release a member's permanent address for one move */
+.admin-unlock { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--green); font-weight: 600; }
+[data-theme='dark'] .admin-unlock { color: #9fd8b8; }

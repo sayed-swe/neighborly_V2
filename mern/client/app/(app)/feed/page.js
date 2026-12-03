@@ -152,7 +152,7 @@ function Feed() {
           <div className="card fb-empty">
             <MapPin size={28} />
             <h2>{t(q ? 'No posts match your search' : following ? 'Nothing from people you follow yet' : mine ? 'You haven’t posted yet' : 'Nothing here yet')}</h2>
-            <p className="muted">{t(q ? 'Try different words or widen your radius in settings.' : following ? 'Follow neighbours from their profile to see their posts here, wherever they are.' : 'Be the first to share something with your neighbours: a notice, a question, something to sell.')}</p>
+            <p className="muted">{t(q ? 'Try different words.' : following ? 'Follow neighbours from their profile to see their posts here, wherever they are.' : 'Be the first to share something with your neighbours: a notice, a question, something to sell.')}</p>
             <button className="btn btn-primary" onClick={() => setComposer({})}>{t('Create a post')}</button>
           </div>
         )}
@@ -170,7 +170,7 @@ function Feed() {
           <h2 className="card-title"><MapPin size={17} /> {user.location.areaName}</h2>
           <p className="small muted" style={{ margin: '6px 0 12px' }}>{t('Showing posts within')} <strong className="text-ink">{t('{n} km', { n: user.location.radiusKm })}</strong> {t('of home.')}</p>
           <div className="stat" style={{ borderRadius: 12 }}><Users size={18} /><span><strong>{nearby == null ? '–' : lang === 'bn' ? bnDigits(nearby) : nearby}</strong> {t(nearby === 1 ? 'verified neighbour in range' : 'verified neighbours in range')}</span></div>
-          <Link href="/settings?tab=location" className="link small" style={{ display: 'inline-block', marginTop: 12 }}>{t('Change area or radius')}</Link>
+          <Link href="/settings?tab=location" className="link small" style={{ display: 'inline-block', marginTop: 12 }}>{t('About your community address')}</Link>
         </section>
         <section className="card card-pad">
           <h2 className="card-title"><ShieldCheck size={17} /> {t('Community guidelines')}</h2>

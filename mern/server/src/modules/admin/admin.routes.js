@@ -79,6 +79,16 @@ r.patch('/users/:id/role', requirePermission('users:manage'),
     res.json({ user: target.toJSON() });
   });
 
+/** Community addresses are permanent; an admin lets a member who moved home set a new one, once. */
+r.patch('/users/:id/location-change', requirePermission('users:manage'),
+  validate({ params: idParams, body: z.strictObject({ allowed: z.boolean() }) }),
+  async (req, res) => {
+    const target = await loadTarget(req);
+    await User.updateOne({ _id: target._id }, { 'location.changeAllowed': req.body.allowed });
+    audit(req, req.body.allowed ? 'location_change_allowed' : 'location_change_revoked', { user: target._id, actor: req.user._id });
+    res.json({ user: (await User.findById(target._id)).toJSON() });
+  });
+
 r.patch('/users/:id/status', requirePermission('users:manage'),
   validate({ params: idParams, body: z.strictObject({ status: z.enum(['active', 'suspended']), reason: z.string().trim().max(200).optional() }) }),
   async (req, res) => {

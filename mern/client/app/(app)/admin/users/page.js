@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, ChevronLeft, ChevronRight, RotateCcw, Search } from 'lucide-react';
+import { Ban, ChevronLeft, ChevronRight, Lock, LockOpen, RotateCcw, Search } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { can, ROLE_LABELS } from '@/lib/permissions';
@@ -99,7 +99,16 @@ export default function MembersPage() {
                             </select>
                           ) : <span className={`badge ${ROLE_BADGE[u.role]}`}>{ROLE_LABELS[u.role]}</span>}
                         </td>
-                        <td className="small">{u.location?.areaName ?? <span className="muted">Not set</span>}</td>
+                        <td className="small">
+                          {u.location?.areaName ?? <span className="muted">Not set</span>}
+                          {canManage && u.location?.areaName && (
+                            <button className="link-plain tiny admin-unlock" disabled={busyId === u.id}
+                              title={u.location.changeAllowed ? 'They can set a new home address once. Click to lock it again.' : 'Let them set a new home address once, e.g. after moving house'}
+                              onClick={() => update(u, 'location-change', { allowed: !u.location.changeAllowed }, u.location.changeAllowed ? `${u.name}’s address locked` : `${u.name} can now set a new address`)}>
+                              {u.location.changeAllowed ? <><LockOpen size={13} /> Unlocked · lock again</> : <><Lock size={13} /> Allow move</>}
+                            </button>
+                          )}
+                        </td>
                         <td className="small muted">{timeAgo(u.createdAt)}</td>
                         <td><span className={`badge ${u.status === 'active' ? 'badge-green' : 'badge-danger'}`}>{u.status === 'active' ? 'Active' : 'Suspended'}</span></td>
                         {canManage && (

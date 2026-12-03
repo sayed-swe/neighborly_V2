@@ -8,6 +8,7 @@ import { CATEGORIES, CATEGORY_KEYS, CONDITIONS, LISTING_KINDS } from '@/lib/cate
 import { Alert, Avatar, Button, Spinner, useToast } from '@/components/ui';
 import Modal from '@/components/Modal';
 import { useT } from '@/lib/i18n';
+import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 
 const HelpIcon = CATEGORIES.help.icon;
 const SaleIcon = CATEGORIES.sale.icon;
@@ -111,7 +112,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
       footer={<Button className="btn btn-primary btn-block btn-lg" loading={busy} disabled={!canPost} onClick={submit}>{uploading ? 'Uploading photo…' : 'Post'}</Button>}>
       <div className="composer-who">
         <Avatar user={user} size={44} />
-        <div><strong>{user.name}</strong><span className="tiny muted" style={{ display: 'block' }}>Visible to neighbours within {user.location?.radiusKm ?? 3} km · {user.location?.areaName}</span></div>
+        <div><strong>{user.name}</strong><span className="tiny muted" style={{ display: 'block' }}>Visible to neighbours within {COMMUNITY_RADIUS_KM} km · {user.location?.areaName}</span></div>
       </div>
 
       <div className="cat-pills" role="radiogroup" aria-label="Post type">

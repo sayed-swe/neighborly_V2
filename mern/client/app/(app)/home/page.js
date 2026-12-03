@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight, BadgeCheck, CalendarDays, Check, HandHelping, Megaphone, PackageSearch, PenLine, ShieldCheck,
@@ -13,7 +13,8 @@ import { CATEGORIES } from '@/lib/categories';
 import { SERVICE_CATEGORIES } from '@/lib/schemas';
 import AreaMap from '@/components/map';
 import InstallApp from '@/components/InstallApp';
-import { Avatar, Spinner, useToast } from '@/components/ui';
+import { Avatar, Spinner } from '@/components/ui';
+import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 
 const QUICK = [
   { icon: Megaphone, label: 'Share an update', href: '/feed?compose=general', tone: 'green' },
@@ -24,34 +25,14 @@ const QUICK = [
 ];
 
 function RadiusControl() {
-  const { user, setUser } = useAuth();
-  const toast = useToast();
-  const [km, setKm] = useState(user.location.radiusKm);
-  const timer = useRef();
-
-  function change(v) {
-    setKm(v);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      try {
-        const { data } = await api.patch('/users/me/radius', { radiusKm: v });
-        setUser(data.user);
-      } catch {
-        toast('Couldn’t save your radius. Try again.', 'error');
-        setKm(user.location.radiusKm);
-      }
-    }, 450);
-  }
-  useEffect(() => () => clearTimeout(timer.current), []);
-
+  const { user } = useAuth();
   const approx = user.location.approx.coordinates;
   return (
     <>
-      <AreaMap center={{ lat: approx[1], lng: approx[0] }} radiusKm={km} pin="approx" height={260} />
-      <div className="field" style={{ marginTop: 16 }}>
-        <label className="label" htmlFor="home-radius">Show me things within <output className="radius-value" htmlFor="home-radius">{km} km</output></label>
-        <input id="home-radius" type="range" min="1" max="10" value={km} onChange={(e) => change(Number(e.target.value))} className="range" />
-      </div>
+      <AreaMap center={{ lat: approx[1], lng: approx[0] }} radiusKm={COMMUNITY_RADIUS_KM} pin="approx" height={260} />
+      <p className="small muted" style={{ marginTop: 16 }}>
+        Your community is everything within <span className="radius-value">{COMMUNITY_RADIUS_KM} km</span> of home. It stays the same when you travel.
+      </p>
     </>
   );
 }

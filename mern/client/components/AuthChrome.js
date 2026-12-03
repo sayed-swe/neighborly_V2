@@ -30,7 +30,7 @@ export function AuthAside() {
         <ul>
           <li><BadgeCheck size={18} /> {t('Verified neighbours only')}</li>
           <li><EyeOff size={18} /> {t('Your exact address is never shown')}</li>
-          <li><MapPin size={18} /> {t('You choose your radius, 1–10 km')}</li>
+          <li><MapPin size={18} /> {t('Your community: everything within 10 km of home')}</li>
         </ul>
       </div>
     </aside>

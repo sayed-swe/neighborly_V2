@@ -20,7 +20,7 @@ const FEATURES = [
 const FAQ = [
   ['Can other people see where I live?', 'No. Your exact pin never leaves our server. Other residents only ever see an approximate area, snapped to a ~500 m grid, so nobody can work out your door from what you post.'],
   ['Who can join?', 'Anyone with a working email address. You confirm your email before you can sign in, and people who break the rules can be suspended by moderators.'],
-  ['How is this different from a Facebook or WhatsApp group?', 'Groups are organised by who you happen to know. Neighborly is organised by distance: you see everything within the radius you choose, sorted and searchable, with one place for alerts.'],
+  ['How is this different from a Facebook or WhatsApp group?', 'Groups are organised by who you happen to know. Neighborly is organised by distance: you see everything within 10 km of your home, sorted and searchable, with one place for alerts.'],
   ['I run a small business. Can I list my services?', 'Yes. Choose “Service provider” at sign-up and add your trade. Neighbours nearby can find you and leave reviews after a job.'],
   ['What does it cost?', 'Nothing. Neighborly is free for residents and service providers.'],
   ['How do emergency alerts work?', 'Verified moderators can send an alert to everyone within range. It arrives instantly in the app and as a push notification on devices where you’ve allowed it.'],
@@ -100,7 +100,7 @@ export default function Landing() {
               <ol className="steps">
                 <li><span className="step-n">1</span><div><h3>Create your account</h3><p>Sign up as a resident or a service provider, then confirm your email.</p></div></li>
                 <li><span className="step-n">2</span><div><h3>Drop a pin at home</h3><p>Search your address or use your location. Only you ever see the exact pin.</p></div></li>
-                <li><span className="step-n">3</span><div><h3>Choose how far you care</h3><p>1 km for your block, 10 km for your side of town. Change it any time.</p></div></li>
+                <li><span className="step-n">3</span><div><h3>Your 10 km community</h3><p>You see and join in with everything within 10 km of home, and it stays your home base when you travel.</p></div></li>
               </ol>
             </div>
             <RadiusDemo />

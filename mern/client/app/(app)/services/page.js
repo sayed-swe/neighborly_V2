@@ -56,7 +56,7 @@ function Directory() {
       </div>
       {error && <Alert kind="error">{error}</Alert>}
       {!list ? <div className="page-loader" style={{ minHeight: 240 }}><Spinner size={24} /></div> : list.length === 0 ? (
-        <div className="card empty-state"><Wrench size={30} /><h2>No services found</h2><p className="muted">{isProvider ? 'List your first service so neighbours can find you.' : 'Try another category or widen your radius in settings.'}</p></div>
+        <div className="card empty-state"><Wrench size={30} /><h2>No services found</h2><p className="muted">{isProvider ? 'List your first service so neighbours can find you.' : 'Try another category.'}</p></div>
       ) : <div className="svc-grid">{list.map((s) => <ServiceCard key={s.id} s={s} />)}</div>}
       {adding && <ServiceForm onClose={() => setAdding(false)} onSaved={(s) => setList((cur) => [s, ...(cur ?? [])])} />}
     </>

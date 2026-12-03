@@ -19,8 +19,9 @@ export default function OnboardingPage() {
           <span className="is-done">Account</span><span className="is-done">Email confirmed</span><span className="is-current">Home area</span>
         </div>
         <h1 className="onboard-title">Where’s home, {user.name.split(' ')[0]}?</h1>
-        <p className="muted onboard-lede">We use this to show you what’s nearby. Neighbours only ever see an approximate area, never your pin.</p>
+        <p className="muted onboard-lede">This becomes your permanent community address: you’ll see posts within 10 km of it, wherever you are. Neighbours only ever see an approximate area, never your pin.</p>
         <LocationPicker
+          autoLocate
           submitLabel="Save and open my neighbourhood"
           onSaved={(u) => { setUser(u); router.replace('/home'); }}
         />

@@ -127,6 +127,8 @@
 .picker-fields .field + .field { margin-top: 0; }
 @media (max-width: 640px) { .picker-fields { grid-template-columns: 1fr; } }
 .picker-privacy { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--green-100); color: var(--green-900); }
+.picker-locked { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--paper); }
+.picker-locked svg { color: var(--green); flex: none; }
 .picker-privacy svg { flex: none; margin-top: 2px; }
 .picker-save { justify-self: start; }
 @media (max-width: 640px) { .picker-save { justify-self: stretch; } }

@@ -71,7 +71,7 @@ const bn = {
   'No posts match your search': 'আপনার খোঁজার সাথে কোনো পোস্ট মেলেনি',
   'You haven’t posted yet': 'আপনি এখনো কিছু পোস্ট করেননি',
   'Nothing here yet': 'এখানে এখনো কিছু নেই',
-  'Try different words or widen your radius in settings.': 'অন্য শব্দ দিয়ে খুঁজুন অথবা সেটিংসে দূরত্ব বাড়ান।',
+  'Try different words.': 'অন্য শব্দ দিয়ে খুঁজুন।',
   'Be the first to share something with your neighbours: a notice, a question, something to sell.': 'প্রতিবেশীদের সাথে প্রথম শেয়ার করুন: একটি নোটিশ, একটি প্রশ্ন, বা বিক্রির কিছু।',
   'Create a post': 'পোস্ট করুন',
   'Load more': 'আরও দেখুন',
@@ -82,7 +82,9 @@ const bn = {
   'of home.': 'বাসা থেকে।',
   'verified neighbours in range': 'জন যাচাইকৃত প্রতিবেশী আওতায়',
   'verified neighbour in range': 'জন যাচাইকৃত প্রতিবেশী আওতায়',
-  'Change area or radius': 'এলাকা বা দূরত্ব বদলান',
+  'Set your home pin. It becomes your permanent community address.': 'আপনার বাসার পিন দিন। এটিই হবে আপনার স্থায়ী কমিউনিটি ঠিকানা।',
+  'Your community: everything within 10 km of home': 'আপনার কমিউনিটি: বাসা থেকে ১০ কিমির মধ্যে সবকিছু',
+  'About your community address': 'আপনার কমিউনিটির ঠিকানা সম্পর্কে',
   'Community guidelines': 'কমিউনিটি নির্দেশিকা',
   'Be kind and keep it local.': 'ভদ্র থাকুন, স্থানীয় বিষয়ে কথা বলুন।',
   'No spam, scams or adverts without a business profile.': 'স্প্যাম, প্রতারণা বা বিজনেস প্রোফাইল ছাড়া বিজ্ঞাপন নয়।',
@@ -190,6 +192,9 @@ const bn = {
   Photo: 'ছবি',
   'Ask for help': 'সাহায্য চান',
   'Sell something': 'কিছু বিক্রি করুন',
+  'Your community address is permanent, so your neighbourhood stays the same when you travel. Moved home? Ask an admin to unlock it.': 'আপনার কমিউনিটির ঠিকানা স্থায়ী, তাই ভ্রমণে গেলেও আপনার এলাকা একই থাকে। বাসা বদলেছেন? আনলক করতে একজন অ্যাডমিনকে বলুন।',
+  'Posts within {n} km of home': 'বাসা থেকে {n} কিমির মধ্যের পোস্ট',
+  'An admin has unlocked your address. Set your new home pin; it locks again once saved.': 'একজন অ্যাডমিন আপনার ঠিকানা আনলক করেছেন। নতুন বাসার পিন দিন; সেভ করলে আবার লক হয়ে যাবে।',
 };
 
 export default bn;

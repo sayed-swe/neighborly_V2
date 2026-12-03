@@ -5,16 +5,16 @@ import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import AreaMap from '@/components/map';
 import { Alert, Button, Spinner } from '@/components/ui';
+import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 
 const DHAKA = { lat: 23.8103, lng: 90.4125 };
 
-export default function LocationPicker({ onSaved, submitLabel = 'Save home area' }) {
+export default function LocationPicker({ onSaved, submitLabel = 'Save home area', autoLocate = false }) {
   const { user } = useAuth();
   const approx = user.location?.approx?.coordinates;
   const [pos, setPos] = useState(approx ? { lat: approx[1], lng: approx[0] } : DHAKA);
   const [hasPicked, setHasPicked] = useState(Boolean(approx));
   const [areaName, setAreaName] = useState(user.location?.areaName ?? '');
-  const [radiusKm, setRadiusKm] = useState(user.location?.radiusKm ?? 3);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(''); // 'search' | 'locate' | 'save'
@@ -58,13 +58,15 @@ export default function LocationPicker({ onSaved, submitLabel = 'Save home area'
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }
+  // First visit: ask the device where home is straight away; search and the map stay as fallbacks
+  useEffect(() => { if (autoLocate && !approx) locate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
     if (!hasPicked) { setError('Drop a pin on your home first.'); return; }
     if (areaName.trim().length < 2) { setError('Give your area a name, e.g. “Dhanmondi 27”.'); return; }
     setBusy('save'); setError('');
     try {
-      const { data } = await api.put('/users/me/location', { lat: pos.lat, lng: pos.lng, areaName: areaName.trim(), radiusKm });
+      const { data } = await api.put('/users/me/location', { lat: pos.lat, lng: pos.lng, areaName: areaName.trim() });
       onSaved?.(data.user);
     } catch (err) {
       setError(parseError(err).message);
@@ -98,7 +100,7 @@ export default function LocationPicker({ onSaved, submitLabel = 'Save home area'
       )}
 
       <div className="picker-map">
-        <AreaMap center={pos} radiusKm={radiusKm} editable onPick={pick} pin={hasPicked ? 'exact' : 'none'} height={360} />
+        <AreaMap center={pos} radiusKm={COMMUNITY_RADIUS_KM} editable onPick={pick} pin={hasPicked ? 'exact' : 'none'} height={360} />
         <p className="picker-map-hint tiny">{hasPicked ? 'Drag the pin or tap the map to adjust.' : 'Tap the map where you live.'}</p>
       </div>
 
@@ -109,9 +111,8 @@ export default function LocationPicker({ onSaved, submitLabel = 'Save home area'
             onChange={(e) => { setAreaName(e.target.value); nameEdited.current = true; }} />
         </div>
         <div className="field">
-          <label className="label" htmlFor="radius">How far should we look? <output className="radius-value" htmlFor="radius">{radiusKm} km</output></label>
-          <input id="radius" type="range" min="1" max="10" step="1" className="range" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} />
-          <div className="radius-scale tiny muted"><span>1 km · your block</span><span>10 km · your side of town</span></div>
+          <span className="label">Your community <span className="radius-value">{COMMUNITY_RADIUS_KM} km</span></span>
+          <p className="tiny muted">You’ll see and join in with posts within {COMMUNITY_RADIUS_KM} km of this pin. It stays your home base when you travel.</p>
         </div>
       </div>
 

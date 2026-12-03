@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 // Deterministic pseudo-random points spread over a 10 km radius (illustrative only).
 function makePoints(n = 140) {
@@ -16,7 +16,7 @@ function makePoints(n = 140) {
 const COLORS = ['var(--sun)', 'var(--sky)', 'var(--plum)', 'var(--green)', 'var(--brick)'];
 
 export default function RadiusDemo() {
-  const [km, setKm] = useState(3);
+  const km = 10; // every member's community
   const points = useMemo(() => makePoints(), []);
   const inRange = points.filter((p) => p.d <= km).length;
   const scale = 15; // px per km
@@ -34,9 +34,8 @@ export default function RadiusDemo() {
         <circle r="7" fill="var(--brick)" stroke="#fff" strokeWidth="2.5" />
       </svg>
       <div className="radius-demo-ctl">
-        <label htmlFor="demo-radius" className="label">Your radius <output htmlFor="demo-radius" className="radius-value">{km} km</output></label>
-        <input id="demo-radius" type="range" min="1" max="10" step="1" value={km} onChange={(e) => setKm(Number(e.target.value))} className="range" />
-        <div className="radius-scale tiny muted"><span>1 km · your block</span><span>10 km · your side of town</span></div>
+        <p className="label">Your community <span className="radius-value">{km} km</span></p>
+        <p className="tiny muted">Measured from your registered home, so it stays put when you travel.</p>
         <p className="radius-stat"><strong>{inRange}</strong> posts in range <span className="muted tiny">(sample data)</span></p>
       </div>
     </div>
