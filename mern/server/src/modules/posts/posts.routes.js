@@ -153,6 +153,7 @@ const contact = z.strictObject({
   email: z.union([z.string().trim().toLowerCase().email('Enter a valid email address').max(254), z.literal('')]).optional(),
 }).transform(({ phone: p, email: e }) => ({ ...(p && { phone: p }), ...(e && { email: e }) }));
 const CONTACT_CATEGORIES = ['sale', 'lost-found'];
+const PHONE_REQUIRED = 'Add a phone number so neighbours can reach you, even offline';
 
 const typedFields = {
   contact: contact.optional(),
@@ -186,6 +187,7 @@ const createSchema = z.strictObject({
   if (v.event && v.event.startsAt < new Date(Date.now() - 3600e3)) issue('event', 'The event must start in the future');
   if (v.event?.endsAt && v.event.endsAt <= v.event.startsAt) issue('event', 'The end time must be after the start');
   if (v.contact && Object.keys(v.contact).length && !CONTACT_CATEGORIES.includes(v.category)) issue('contact', 'Contact details are only for Buy & Sell and Lost & Found posts');
+  if (CONTACT_CATEGORIES.includes(v.category) && !v.contact?.phone) ctx.addIssue({ code: 'custom', path: ['contact', 'phone'], message: PHONE_REQUIRED });
 });
 
 /* ------------------------------- feed -------------------------------- */
@@ -312,6 +314,7 @@ postsRouter.patch('/:id', validate({ params: idParams, body: editSchema }), asyn
   if (c !== undefined) {
     if (Object.keys(c).length && !CONTACT_CATEGORIES.includes(post.category)) throw errors.badRequest('Contact details are only for Buy & Sell and Lost & Found posts.', 'VALIDATION_ERROR', { fields: { contact: 'Not for this kind of post' } });
     post.contact = Object.keys(c).length ? c : undefined;
+    if (CONTACT_CATEGORIES.includes(post.category) && !c.phone) throw errors.badRequest(PHONE_REQUIRED, 'VALIDATION_ERROR', { fields: { 'contact.phone': PHONE_REQUIRED } });
   }
   if (!CONTACT_CATEGORIES.includes(post.category)) post.contact = undefined;
   if (!post.text && !post.title && post.images.length === 0) throw errors.badRequest('A post needs text or a photo.', 'VALIDATION_ERROR', { fields: { text: 'Write something' } });
