@@ -1,16 +1,8 @@
 /* ---------- Feed layout ---------- */
 .content:has(.fb) { max-width: 1240px; }
-.fb { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.fb { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 .fb-center { display: grid; gap: 14px; max-width: 680px; width: 100%; margin-inline: auto; min-width: 0; }
-.fb-left, .fb-right { position: sticky; top: 84px; display: grid; gap: 14px; align-self: start; }
-.fb-me { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; text-decoration: none; }
-.fb-me:hover { background: rgb(28 36 32 / 5%); }
-.fb-filters { display: grid; gap: 2px; }
-.fb-filters button { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border: 0; border-radius: 10px; background: none; font-weight: 500; font-size: 15px; text-align: left; cursor: pointer; color: var(--ink-2); }
-.fb-filters button:hover { background: rgb(28 36 32 / 5%); }
-.fb-filters button.is-active { background: var(--green-100); color: var(--green-900); font-weight: 600; }
-.fb-ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-2); flex: none; }
-.is-active .fb-ico { background: var(--green); color: #fff; }
+.fb-right { position: sticky; top: 84px; display: grid; gap: 14px; align-self: start; }
 .fb-chips { display: none; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .fb-chips::-webkit-scrollbar { display: none; }
 .fb-chips button { flex: none; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
@@ -26,10 +18,9 @@
 .fb-empty svg { color: var(--brick); }
 .fb-empty h2 { font-size: 24px; }
 .guidelines { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
-@media (max-width: 1180px) { .fb { grid-template-columns: 220px minmax(0, 1fr); } .fb-right { display: none; } }
+@media (max-width: 1180px) { .fb { grid-template-columns: minmax(0, 1fr); } .fb-right { display: none; } }
 @media (max-width: 900px) {
   .fb { grid-template-columns: minmax(0, 1fr); }
-  .fb-left { display: none; }
   .fb-chips { display: flex; }
 }
 
