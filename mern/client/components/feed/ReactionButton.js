@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n';
  * Like button with a reaction picker. Click toggles Like; hover (desktop), long-press (touch)
  * or keyboard focus reveals the other reactions.
  */
-export default function ReactionButton({ value, onChange }) {
+export default function ReactionButton({ value, onChange, count = 0, countLabel = count, tops = [] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const timer = useRef();
@@ -37,8 +37,9 @@ export default function ReactionButton({ value, onChange }) {
         onTouchStart={() => { timer.current = setTimeout(() => { pressed.current = true; setOpen(true); }, 450); }}
         onTouchEnd={() => clearTimeout(timer.current)}
         onContextMenu={(e) => e.preventDefault()}>
-        {current ? <span className="act-emoji" aria-hidden="true">{current.emoji}</span> : <ThumbsUp size={19} />}
-        {t(current ? current.label : 'Like')}
+        {current ? <span className="act-emoji" aria-hidden="true">{current.emoji}</span> : <ThumbsUp size={17} />}
+        <span>{t(current ? current.label : 'Like')}</span>
+        {count > 0 && <span className="act-count" title={tops.map((r) => r.emoji).join(' ')}>{countLabel}</span>}
       </button>
     </div>
   );

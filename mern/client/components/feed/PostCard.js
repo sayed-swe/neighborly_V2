@@ -19,7 +19,6 @@ import { bnDigits, useLang } from '@/lib/i18n';
 const ROLE_TAG = { provider: 'Service provider', moderator: 'Moderator', admin: 'Admin' };
 
 function Byline({ post, link = true }) {
-  const cat = CATEGORIES[post.category];
   const a = post.author;
   const { t, lang } = useLang();
   const dist = post.distanceKm == null ? null : post.distanceKm < 0.1 ? t('Nearby') : t('{n} km away', { n: post.distanceKm });
@@ -34,7 +33,6 @@ function Byline({ post, link = true }) {
         {post.editedAt && <span> · {t('Edited')}</span>}
         {post.areaName && <span> · {post.areaName}</span>}
         {dist && <span> · {dist}</span>}
-        {cat && post.category !== 'general' && <span className={`badge ${cat.badge}`}>{t(cat.short)}</span>}
       </div>
     </div>
   );
@@ -71,7 +69,7 @@ function SharedEmbed({ shared }) {
 
 function ShareMenu({ post, onShared }) {
   const toast = useToast();
-  const t = useLang().t;
+  const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
@@ -105,7 +103,7 @@ function ShareMenu({ post, onShared }) {
 
   return (
     <div className="share" ref={ref}>
-      <button type="button" className="act" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={19} /> {t('Share')}</button>
+      <button type="button" className="act" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={17} /> <span>{t('Share')}</span>{post.shareCount > 0 && <span className="act-count">{lang === 'bn' ? bnDigits(post.shareCount) : post.shareCount}</span>}</button>
       {open && (
         <div className="menu card" role="menu">
           <button role="menuitem" disabled={busy} onClick={() => share('')}><Repeat2 size={18} /><span><strong>{t('Share now')}</strong><small>{t('Post it to your feed')}</small></span></button>
@@ -183,12 +181,16 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
   }
 
   const tops = topReactions(post.reactions);
+  const num = (n) => (lang === 'bn' ? bnDigits(n) : n);
   const mine = post.author.id === user.id;
   const hidden = post.status !== 'active';
 
   return (
-    <article className={`post card ${hidden ? 'is-hidden' : ''}`} aria-label={`Post by ${post.author.name}`}>
+    <article className={`post card ${hidden ? 'is-hidden' : ''}`} data-cat={post.category} aria-label={`Post by ${post.author.name}`}>
       {hidden && <div className="post-hidden-note">This post is {post.status} by a moderator and is only visible to you and moderators.</div>}
+      {CATEGORIES[post.category] && post.category !== 'general' && (() => { const Kicker = CATEGORIES[post.category].icon; return (
+        <div className="post-kicker"><span className={`badge ${CATEGORIES[post.category].badge}`}><Kicker size={13} aria-hidden="true" /> {t(CATEGORIES[post.category].label)}</span></div>
+      ); })()}
       <header className="post-head">
         <Avatar user={post.author} size={42} />
         <Byline post={post} />
@@ -230,22 +232,16 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
 
       {post.shared && <SharedEmbed shared={post.shared} />}
 
-      {(post.reactionTotal > 0 || post.commentCount > 0 || post.shareCount > 0) && (
-        <div className="post-stats tiny">
-          <span className="post-stats-react">
-            {post.reactionTotal > 0 && <><span className="emoji-stack" aria-hidden="true">{tops.map((r) => <span key={r.type}>{r.emoji}</span>)}</span>{lang === 'bn' ? bnDigits(post.reactionTotal) : post.reactionTotal}</>}
-          </span>
-          <span className="post-stats-right">
-            {post.commentCount > 0 && <button className="link-plain" onClick={() => setShowComments(true)}>{t(post.commentCount === 1 ? '{n} comment' : '{n} comments', { n: post.commentCount })}</button>}
-            {post.shareCount > 0 && <span>{t(post.shareCount === 1 ? '{n} share' : '{n} shares', { n: post.shareCount })}</span>}
-          </span>
-        </div>
-      )}
-
-      {!hidden && (
+      {hidden ? (post.reactionTotal > 0 || post.commentCount > 0) && (
+        <p className="post-stats tiny muted">{t(post.commentCount === 1 ? '{n} comment' : '{n} comments', { n: post.commentCount })} · {t('{n} reactions', { n: post.reactionTotal })}</p>
+      ) : (
         <div className="post-actions">
-          <ReactionButton value={post.myReaction} onChange={react} />
-          <button type="button" className="act" onClick={() => setShowComments((v) => !v)} aria-expanded={showComments}><MessageCircle size={19} /> {t('Comment')}</button>
+          {post.reactionTotal > 0 && <span className="emoji-stack" aria-hidden="true">{tops.map((r) => <span key={r.type}>{r.emoji}</span>)}</span>}
+          <ReactionButton value={post.myReaction} onChange={react} count={post.reactionTotal} countLabel={num(post.reactionTotal)} tops={tops} />
+          <button type="button" className="act" onClick={() => setShowComments((v) => !v)} aria-expanded={showComments}
+            aria-label={post.commentCount ? t(post.commentCount === 1 ? '{n} comment' : '{n} comments', { n: post.commentCount }) : undefined}>
+            <MessageCircle size={17} /> <span>{t('Comment')}</span>{post.commentCount > 0 && <span className="act-count">{num(post.commentCount)}</span>}
+          </button>
           <ShareMenu post={post} onShared={(data) => { setPost((p) => ({ ...p, shareCount: data.shareCount })); onShared?.(data.post); }} />
         </div>
       )}

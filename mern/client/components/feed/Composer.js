@@ -13,21 +13,32 @@ import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 const HelpIcon = CATEGORIES.help.icon;
 const SaleIcon = CATEGORIES.sale.icon;
 
-/** The “What’s on your mind?” bar on the feed. */
+/** Shortcuts on the community notice board: each opens the composer on that kind of post. */
+const BOARD_KINDS = [
+  { category: 'news', label: 'Notice' },
+  { category: 'help', label: 'Ask for help' },
+  { category: 'sale', label: 'Sell or swap' },
+  { category: 'lost-found', label: 'Lost or found' },
+  { category: 'event', label: 'Event' },
+];
+
+/** The community notice board at the top of the feed. */
 export function ComposerBar({ onOpen }) {
   const { user } = useAuth();
   const t = useT();
-  const first = user.name.split(' ')[0];
+  const area = user.location?.areaName?.split(',')[0] || t('your neighbourhood');
   return (
     <section className="composer-bar card" aria-label={t('Create a post')}>
       <div className="composer-top">
-        <Avatar user={user} size={42} />
-        <button className="composer-fake" onClick={() => onOpen()}>{t('What’s on your mind, {name}?', { name: first })}</button>
+        <Avatar user={user} size={40} />
+        <button className="composer-fake" onClick={() => onOpen()}>{t('Post to {area}…', { area })}</button>
+        <button className="icon-btn composer-photo" onClick={() => onOpen({ photos: true })} aria-label={t('Add a photo')} title={t('Add a photo')}><ImagePlus size={20} /></button>
       </div>
-      <div className="composer-shortcuts">
-        <button onClick={() => onOpen({ photos: true })}><ImagePlus size={19} style={{ color: '#3b8f5e' }} /> {t('Photo')}</button>
-        <button onClick={() => onOpen({ category: 'help' })}><HelpIcon size={19} style={{ color: 'var(--brick)' }} /> {t('Ask for help')}</button>
-        <button onClick={() => onOpen({ category: 'sale' })}><SaleIcon size={19} style={{ color: 'var(--plum)' }} /> {t('Sell something')}</button>
+      <div className="composer-kinds" role="group" aria-label={t('Start a post of this kind')}>
+        {BOARD_KINDS.map(({ category, label }) => {
+          const Icon = CATEGORIES[category].icon;
+          return <button key={category} type="button" data-cat={category} onClick={() => onOpen({ category })}><Icon size={16} aria-hidden="true" /> {t(label)}</button>;
+        })}
       </div>
     </section>
   );
