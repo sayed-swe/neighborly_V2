@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const NOTIFICATION_TYPES = ['reaction', 'comment', 'reply', 'share', 'rsvp', 'help_offer', 'review', 'service_request', 'request_update', 'alert', 'moderation', 'event_reminder', 'follow', 'lost_found', 'community_application', 'community_update'];
+export const NOTIFICATION_TYPES = ['reaction', 'comment', 'reply', 'share', 'rsvp', 'help_offer', 'review', 'service_request', 'request_update', 'alert', 'moderation', 'event_reminder', 'follow', 'lost_found'];
 
 const notificationSchema = new mongoose.Schema(
   {

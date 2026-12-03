@@ -30,8 +30,8 @@ export default function LandingNav() {
               <Link href="/home" className="btn btn-primary btn-sm">Open Neighborly</Link>
             ) : (
               <>
-                <Link href="/login" className="btn btn-primary btn-sm">Sign in</Link>
-                <Link href="/register" className="btn btn-ghost btn-sm">Create account</Link>
+                <Link href="/login" className="btn btn-ghost btn-sm">Sign in</Link>
+                <Link href="/register" className="btn btn-primary btn-sm">Join free</Link>
               </>
             )}
           </div>

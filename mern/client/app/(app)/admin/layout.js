@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, BarChart3, Building2, Flag, MessageSquare, Newspaper, ShieldAlert, Users, Wrench } from 'lucide-react';
+import { Activity, BarChart3, Flag, MessageSquare, Newspaper, ShieldAlert, Users, Wrench } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { can, ROLE_LABELS } from '@/lib/permissions';
@@ -14,7 +14,6 @@ const TABS = [
   { href: '/admin/comments', label: 'Comments', icon: MessageSquare, perm: 'content:moderate' },
   { href: '/admin/services', label: 'Services', icon: Wrench, perm: 'content:moderate' },
   { href: '/admin/reports', label: 'Reports', icon: Flag, perm: 'content:moderate', badge: true },
-  { href: '/admin/communities', label: 'Buildings', icon: Building2, perm: 'communities:admin' },
   { href: '/admin/activity', label: 'Activity log', icon: Activity, perm: 'audit:read' },
 ];
 

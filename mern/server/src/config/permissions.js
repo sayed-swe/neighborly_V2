@@ -4,8 +4,8 @@
  * the server is always the authority.
  */
 export const PERMISSIONS = {
-  'profile:update': ['resident', 'provider', 'caretaker', 'owner', 'moderator', 'admin'],
-  'content:create': ['resident', 'provider', 'caretaker', 'owner', 'moderator', 'admin'], // phase 2
+  'profile:update': ['resident', 'provider', 'moderator', 'admin'],
+  'content:create': ['resident', 'provider', 'moderator', 'admin'], // phase 2
   'service:list': ['provider', 'admin'], // phase 2
   'content:moderate': ['moderator', 'admin'], // phase 3
   'alert:broadcast': ['moderator', 'admin'], // phase 3
@@ -13,7 +13,6 @@ export const PERMISSIONS = {
   'audit:read': ['admin'],
   'users:read': ['moderator', 'admin'],
   'users:manage': ['admin'],
-  'communities:admin': ['admin'], // create buildings and assign their managers
 };
 
 export const can = (role, permission) => Boolean(PERMISSIONS[permission]?.includes(role));

@@ -1,4 +1,4 @@
-import { Bell, Building2, CalendarDays, Home, Map, MessageCircle, Newspaper, PackageSearch, Tag, Wrench } from 'lucide-react';
+import { Bell, CalendarDays, Home, Map, MessageCircle, Newspaper, PackageSearch, Tag, Wrench } from 'lucide-react';
 
 /** Everyone sees and interacts with posts within this distance of their registered home (fixed; the server enforces it). */
 export const COMMUNITY_RADIUS_KM = 10;
@@ -13,7 +13,6 @@ export const FEATURES = {
   events: { label: 'Events', icon: CalendarDays, live: true, href: '/events', phase: 2, blurb: 'Cleanups, gatherings and games near you, with RSVPs and reminders.' },
   messages: { label: 'Messages', icon: MessageCircle, live: true, href: '/messages', phase: 3, blurb: 'Real-time private chat with neighbours and service providers, without sharing your phone number.' },
   alerts: { label: 'Alerts', icon: Bell, live: true, href: '/alerts', phase: 3, blurb: 'Emergency alerts and notifications in real time, in the app and as push notifications.' },
-  communities: { label: 'Buildings', icon: Building2, live: true, href: '/communities', phase: 4, blurb: 'Private spaces for your apartment building, open only to residents its owner has verified.' },
 };
 
 export const NAV = [

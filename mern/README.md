@@ -44,26 +44,6 @@ Open http://localhost:3000.
 | `npm run seed:admin` | Create or promote an admin |
 | `npm run seed:demo` | Load (or reload) demo neighbours, posts and reports |
 
-## Private buildings and resident verification
-
-Besides the open area feed, each apartment building can have a **private space** (announcements, posts, events and a residents list) that only its verified residents can open.
-
-1. **An admin creates the building** (Admin → Buildings) and assigns its **managers**: the owner, a caretaker or an authorised service provider, by their Neighborly account email.
-2. **A resident applies** at `/join` ("Join Your Neighborhood"). Signed out, the form also creates their account; signed in, it is just the application. They give their phone, national ID number, unit, address, owner's details, rental dates and, if the building asks for it, a rental agreement or other proof (PDF, JPEG or PNG). Status: **Pending verification**.
-3. **The building's managers review it** at `/communities/manage`: view the details, open the proof, then **Approve**, **Reject** (with a reason) or **Request more information**. Applications from sign-ups appear once the email is confirmed.
-4. **On approval** the resident gets a unique **resident ID** (`NB-<building code>-<6 characters>`) and access to that building only. Rejected applicants see the reason and can correct their details and apply again.
-5. **Access ends** when a manager marks someone as moved out, or automatically on the rental end date.
-
-| Rule | How it is enforced |
-|---|---|
-| Only verified residents see private content | Every private route checks on the server for a verified, unexpired membership of *that* building (or an assigned manager); otherwise it answers 404, so a guessed or edited ID reveals nothing |
-| Managers act only on their own buildings | Every review route checks the application's building against the manager list |
-| ID numbers | Encrypted (AES-256-GCM); nobody, managers included, sees more than the last 4 digits; left out of data exports |
-| Proof documents | Encrypted in the database, never in the public uploads folder; served only to the applicant, that building's managers and admins, with `no-store`; deleted 30 days after a decision |
-| Rental end | Access stops at once on the date; the daily job marks the membership expired and tells the resident |
-
-Set `DATA_ENCRYPTION_KEY` in production (see `server/.env.example`). The test community includes four buildings with managers, verified residents and applications in every state.
-
 ## Test community (local)
 
 A ready-made community for exploring and testing every feature: **441 synthetic accounts** across 27 Dhaka neighbourhoods (Dhanmondi, Lalmatia, Mohammadpur, Shyamoli, Mirpur 1/2/10, Pallabi, Uttara 4/7/11, Gulshan 1/2, Banani, Baridhara, Bashundhara, Badda, Rampura, Mohakhali, Tejgaon, Farmgate, Malibagh, Khilgaon, Motijheel, Wari, Lalbagh), with six weeks of activity: posts of every type, comments, replies, reactions, shares, RSVPs, help offers, 70 service providers in every category with reviews and bookings, conversations, notifications, emergency alerts, reports and moderation history.

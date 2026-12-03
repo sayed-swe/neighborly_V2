@@ -41,9 +41,9 @@ export default function Landing() {
                 Notices, requests for help, things for sale, trusted local services and urgent alerts in one feed,
                 limited to the 1–10 km around your home and shared only with verified neighbours.
               </p>
-              <div className="hero-cta hero-cta-stack">
-                <Link href="/login" className="btn btn-primary btn-lg">Sign in <ArrowRight size={18} /></Link>
-                <Link href="/register" className="btn btn-lg">Create account</Link>
+              <div className="hero-cta">
+                <Link href="/register" className="btn btn-primary btn-lg">Join your neighbourhood <ArrowRight size={18} /></Link>
+                <Link href="/login" className="btn btn-lg">I have an account</Link>
               </div>
               <ul className="hero-proof">
                 <li><BadgeCheck size={17} /> Verified accounts</li>

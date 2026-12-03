@@ -10,7 +10,6 @@ const bn = {
   Events: 'ইভেন্ট',
   Messages: 'মেসেজ',
   Alerts: 'সতর্কতা',
-  Buildings: 'ভবন',
   Admin: 'অ্যাডমিন',
   Settings: 'সেটিংস',
   Soon: 'শীঘ্রই',

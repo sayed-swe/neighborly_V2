@@ -44,9 +44,6 @@ const schema = z.object({
   VAPID_SUBJECT: z.string().default('mailto:admin@neighborly.local'),
   // Vercel Cron sends this as a Bearer token to /api/jobs/*. Jobs are disabled when unset.
   CRON_SECRET: z.string().min(16).optional(),
-  // Encrypts national ID numbers and proof-of-residence files. 32 random bytes, base64:
-  //   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-  DATA_ENCRYPTION_KEY: z.string().optional(),
 });
 
 // Treat empty values in .env (e.g. `SMTP_HOST=`) as unset

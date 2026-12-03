@@ -16,16 +16,13 @@ export default function AppLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Building pages don't depend on a home area, so people who joined through a building
-  // application can follow their status before setting one up.
-  const needsArea = pathname !== '/onboarding' && !pathname.startsWith('/communities');
   useEffect(() => {
     if (status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    else if (status !== 'loading' && user && !user.onboardingComplete && needsArea) router.replace('/onboarding');
-  }, [status, user, pathname, router, needsArea]);
+    else if (status !== 'loading' && user && !user.onboardingComplete && pathname !== '/onboarding') router.replace('/onboarding');
+  }, [status, user, pathname, router]);
 
   const ready = status === 'authenticated' || status === 'offline';
-  if (!ready || (!user.onboardingComplete && needsArea)) {
+  if (!ready || (!user.onboardingComplete && pathname !== '/onboarding')) {
     return <div className="page-loader" aria-live="polite"><Spinner size={28} /><span className="sr-only">Loading your neighbourhood…</span></div>;
   }
   if (pathname === '/onboarding') return children;

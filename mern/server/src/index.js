@@ -3,7 +3,6 @@ import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { checkMailer } from './utils/mailer.js';
 import { sendEventReminders } from './modules/jobs/reminders.js';
-import { communityHousekeeping } from './modules/communities/access.js';
 
 await connectDB();
 const app = createApp();
@@ -15,9 +14,8 @@ const server = app.listen(env.PORT, () => console.log(`🏘️  Neighborly API o
 // On a long-running server (local dev, Render) check for event reminders hourly.
 // On Vercel the same job runs from Vercel Cron instead (see vercel.json).
 const runReminders = () => sendEventReminders().then(({ events, people }) => events && console.log(`⏰ Event reminders: ${events} event(s), ${people} people`)).catch((e) => console.error('reminders failed', e.message));
-const runHousekeeping = () => communityHousekeeping().catch((e) => console.error('community housekeeping failed', e.message));
-const reminderTimer = setInterval(() => { runReminders(); runHousekeeping(); }, 60 * 60e3);
-runReminders(); runHousekeeping();
+const reminderTimer = setInterval(runReminders, 60 * 60e3);
+runReminders();
 
 const shutdown = async (signal) => {
   clearInterval(reminderTimer);
