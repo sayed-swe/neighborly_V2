@@ -10,8 +10,8 @@ import Modal from '@/components/Modal';
 import { useT } from '@/lib/i18n';
 import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 
-const HelpIcon = CATEGORIES.help.icon;
-const SaleIcon = CATEGORIES.sale.icon;
+const LAST_PHONE_KEY = 'nb_last_phone';
+const PHONE_REQUIRED = 'Add a phone number so neighbours can reach you, even offline';
 
 /** Shortcuts on the community notice board: each opens the composer on that kind of post. */
 const BOARD_KINDS = [
@@ -54,7 +54,8 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
   const [listing, setListing] = useState({ kind: 'sell', condition: '' });
   const [lost, setLost] = useState({ kind: 'lost', place: '', date: '' });
   const [event, setEvent] = useState({ startsAt: '', endsAt: '', place: '', capacity: '' });
-  const [contact, setContact] = useState({ phone: '', email: '' }); // optional, Buy & Sell and Lost & Found only
+  // Buy & Sell and Lost & Found: a phone number is required so neighbours can call, even offline. Prefilled with the last one used.
+  const [contact, setContact] = useState(() => { let phone = ''; try { phone = localStorage.getItem(LAST_PHONE_KEY) ?? ''; } catch { /* storage blocked */ } return { phone, email: '' }; });
   const hasContact = category === 'sale' || category === 'lost-found';
   const [fieldErrors, setFieldErrors] = useState({});
   const typed = ['sale', 'lost-found', 'event'].includes(category);
@@ -87,6 +88,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
   useEffect(() => { if (preset.photos) { const t = setTimeout(() => fileRef.current?.click(), 200); return () => clearTimeout(t); } return undefined; }, [preset.photos]);
 
   async function submit() {
+    if (hasContact && !contact.phone.trim()) { setFieldErrors({ 'contact.phone': PHONE_REQUIRED }); document.getElementById('ct-phone')?.focus(); return; }
     setBusy(true); setError('');
     try {
       const body = { text: text.trim(), category, images: images.filter((i) => i.url).map((i) => i.url) };
@@ -96,7 +98,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
         if (listing.kind === 'free') body.price = 0;
         else if (price !== '' && listing.kind !== 'wanted') body.price = Number(price);
       }
-      if (hasContact && (contact.phone.trim() || contact.email.trim())) body.contact = { phone: contact.phone.trim(), email: contact.email.trim() };
+      if (hasContact) body.contact = { phone: contact.phone.trim(), email: contact.email.trim() };
       if (category === 'lost-found') body.lost = { kind: lost.kind, place: lost.place.trim(), ...(lost.date && { date: new Date(lost.date).toISOString() }) };
       if (category === 'event') {
         body.event = {
@@ -106,6 +108,7 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
       }
       setFieldErrors({});
       const { data } = await api.post('/posts', body);
+      if (hasContact) try { localStorage.setItem(LAST_PHONE_KEY, contact.phone.trim()); } catch { /* private mode */ }
       onPosted(data.post);
       if (data.notified) toast(`We let ${data.notified} neighbour${data.notified === 1 ? '' : 's'} nearby know`);
       onClose();
@@ -175,14 +178,14 @@ export default function ComposerModal({ preset = {}, onClose, onPosted }) {
 
           {hasContact && (
             <fieldset className="contact-fields">
-              <legend className="label">Contact <span className="tiny muted">optional</span></legend>
-              <p className="tiny muted">Shown on this post to signed-in neighbours, so they can call or email you. Leave blank to use Neighborly messages only.</p>
+              <legend className="label">Contact</legend>
+              <p className="tiny muted">Shown on this post to signed-in neighbours, so they can call you directly, even when you’re offline.</p>
               <div className="field-row" style={{ marginTop: 0 }}>
-                <div className="field"><label className="label" htmlFor="ct-phone">Phone number</label>
-                  <input id="ct-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                <div className="field"><label className="label" htmlFor="ct-phone">Phone number <span className="tiny muted">required</span></label>
+                  <input id="ct-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} required value={contact.phone} onChange={(e) => { setContact({ ...contact, phone: e.target.value }); if (fieldErrors['contact.phone']) setFieldErrors(({ 'contact.phone': _, ...rest }) => rest); }}
                     placeholder="e.g. 01712-345678" aria-invalid={fieldErrors['contact.phone'] ? 'true' : undefined} aria-describedby={fieldErrors['contact.phone'] ? 'ct-phone-err' : undefined} />
                   {fieldErrors['contact.phone'] && <p className="field-error" id="ct-phone-err">{fieldErrors['contact.phone']}</p>}</div>
-                <div className="field"><label className="label" htmlFor="ct-email">Email address</label>
+                <div className="field"><label className="label" htmlFor="ct-email">Email address <span className="tiny muted">optional</span></label>
                   <input id="ct-email" className="input" type="email" inputMode="email" autoComplete="email" maxLength={254} value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })}
                     placeholder="you@example.com" aria-invalid={fieldErrors['contact.email'] ? 'true' : undefined} aria-describedby={fieldErrors['contact.email'] ? 'ct-email-err' : undefined} />
                   {fieldErrors['contact.email'] && <p className="field-error" id="ct-email-err">{fieldErrors['contact.email']}</p>}</div>

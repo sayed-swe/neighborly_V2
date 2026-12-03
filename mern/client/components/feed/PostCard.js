@@ -136,6 +136,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
   const [draft, setDraft] = useState('');
   const [draftContact, setDraftContact] = useState({ phone: '', email: '' });
   const contactable = post.category === 'sale' || post.category === 'lost-found';
+  const contactChanged = contactable && (draftContact.phone.trim() !== (post.contact?.phone ?? '') || draftContact.email.trim() !== (post.contact?.email ?? ''));
   const [reporting, setReporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -162,7 +163,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
     setBusy(true);
     try {
       const body = { text: draft.trim() };
-      if (contactable) body.contact = { phone: draftContact.phone.trim(), email: draftContact.email.trim() }; // blank fields remove them
+      if (contactChanged) body.contact = { phone: draftContact.phone.trim(), email: draftContact.email.trim() }; // only when edited, so old posts without a phone can still be fixed
       const { data } = await api.patch(`/posts/${post.id}`, body);
       setPost(data.post); setEditing(false); toast('Post updated');
     } catch (err) { const e = parseError(err); toast(e.fields?.text ?? e.fields?.['contact.phone'] ?? e.fields?.['contact.email'] ?? e.message, 'error'); }
@@ -212,7 +213,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
           <textarea className="textarea" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} aria-label="Edit your post" autoFocus />
           {contactable && (
             <div className="field-row" style={{ marginTop: 8 }}>
-              <div className="field"><label className="label" htmlFor={`ep-${post.id}`}>Phone number <span className="tiny muted">optional</span></label>
+              <div className="field"><label className="label" htmlFor={`ep-${post.id}`}>Phone number <span className="tiny muted">required</span></label>
                 <input id={`ep-${post.id}`} className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={draftContact.phone} onChange={(e) => setDraftContact({ ...draftContact, phone: e.target.value })} placeholder="e.g. 01712-345678" /></div>
               <div className="field"><label className="label" htmlFor={`ee-${post.id}`}>Email address <span className="tiny muted">optional</span></label>
                 <input id={`ee-${post.id}`} className="input" type="email" inputMode="email" autoComplete="email" maxLength={254} value={draftContact.email} onChange={(e) => setDraftContact({ ...draftContact, email: e.target.value })} placeholder="you@example.com" /></div>
@@ -220,7 +221,7 @@ export default function PostCard({ initial, onDeleted, onShared, startOpen = fal
           )}
           <div className="post-edit-actions">
             <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
-            <Button className="btn btn-primary btn-sm" loading={busy} disabled={!draft.trim() && !post.title && post.images.length === 0} onClick={saveEdit}>Save</Button>
+            <Button className="btn btn-primary btn-sm" loading={busy} disabled={(!draft.trim() && !post.title && post.images.length === 0) || (contactChanged && !draftContact.phone.trim())} onClick={saveEdit}>Save</Button>
           </div>
         </div>
       ) : (
