@@ -8,7 +8,7 @@ const auth = {
   'Why we’re building Neighborly': 'কেন আমরা Neighborly বানাচ্ছি',
   'Verified neighbours only': 'শুধু যাচাইকৃত প্রতিবেশী',
   'Your exact address is never shown': 'আপনার সঠিক ঠিকানা কখনো দেখানো হয় না',
-  'You choose your radius, 1–10 km': 'দূরত্ব আপনি ঠিক করেন, ১–১০ কিমি',
+  'Your community: everything within 10 km of home': 'আপনার কমিউনিটি: বাসা থেকে ১০ কিমির মধ্যে সবকিছু',
 
   // Shared fields
   Email: 'ইমেইল',

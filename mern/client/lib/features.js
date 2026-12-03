@@ -1,8 +1,11 @@
 import { Bell, Building2, CalendarDays, Home, Map, MessageCircle, Newspaper, PackageSearch, Tag, Wrench } from 'lucide-react';
 
+/** Everyone sees and interacts with posts within this distance of their registered home (fixed; the server enforces it). */
+export const COMMUNITY_RADIUS_KM = 10;
+
 /** Product areas. `phase` drives the "coming soon" state until each one ships. */
 export const FEATURES = {
-  feed: { label: 'Feed', icon: Newspaper, live: true, href: '/feed', phase: 2, blurb: 'Posts from neighbours within your radius: news, notices, questions and recommendations, newest and nearest first.' },
+  feed: { label: 'Feed', icon: Newspaper, live: true, href: '/feed', phase: 2, blurb: 'Posts from neighbours within 10 km of home: news, notices, questions and recommendations, newest and nearest first.' },
   map: { label: 'Map', icon: Map, live: true, href: '/map', phase: 2, blurb: 'Everything in your area on one map, with approximate pins that protect people’s privacy.' },
   marketplace: { label: 'Buy & sell', icon: Tag, live: true, href: '/marketplace', phase: 2, blurb: 'Sell, swap or give away things to people you can walk to. Photos, prices and in-app chat.' },
   services: { label: 'Services', icon: Wrench, live: true, href: '/services', phase: 2, blurb: 'Find electricians, tutors, cleaners and more, rated only by verified neighbours.' },

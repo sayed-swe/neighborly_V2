@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Bell, Camera, Download, Laptop, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
+import { Bell, Camera, Download, Laptop, Lock, LogOut, MapPin, Palette, Shield, Smartphone, Trash2, User } from 'lucide-react';
 import { api, parseError, setAccessToken } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { applyFieldErrors } from '@/lib/useApplyFieldErrors';
@@ -13,6 +13,7 @@ import { ROLE_LABELS } from '@/lib/permissions';
 import { AUDIT_LABELS, describeDevice, timeAgo } from '@/lib/format';
 import { Alert, Avatar, Button, Field, PasswordField, Spinner, useToast } from '@/components/ui';
 import LocationPicker from '@/components/LocationPicker';
+import { COMMUNITY_RADIUS_KM } from '@/lib/features';
 import { prepareAvatar } from '@/lib/images';
 import { disablePush, enablePush, pushState } from '@/lib/push';
 import { THEME_OPTIONS, getThemePref, setThemePref } from '@/lib/theme';
@@ -463,7 +464,7 @@ function Settings() {
   const t = useT();
   const params = useSearchParams();
   const router = useRouter();
-  const { setUser } = useAuth();
+  const { user, setUser } = useAuth();
   const toast = useToast();
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'profile';
 
@@ -486,8 +487,20 @@ function Settings() {
           {tab === 'location' && (
             <div className="settings-section card card-pad">
               <h3 className="card-title">{t('Home area')}</h3>
-              <p className="small muted" style={{ marginBottom: 16 }}>{t('Moved? Update your pin. Your feed will follow.')}</p>
-              <LocationPicker onSaved={(u) => { setUser(u); toast(t('Home area updated')); }} />
+              {user.location?.approx && !user.location.changeAllowed ? (
+                <>
+                  <p className="small muted" style={{ marginBottom: 16 }}>{t('Your community address is permanent, so your neighbourhood stays the same when you travel. Moved home? Ask an admin to unlock it.')}</p>
+                  <div className="picker-locked">
+                    <Lock size={18} aria-hidden="true" />
+                    <span><strong>{user.location.areaName}</strong><span className="tiny muted" style={{ display: 'block' }}>{t('Posts within {n} km of home', { n: COMMUNITY_RADIUS_KM })}</span></span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="small muted" style={{ marginBottom: 16 }}>{t(user.location?.approx ? 'An admin has unlocked your address. Set your new home pin; it locks again once saved.' : 'Set your home pin. It becomes your permanent community address.')}</p>
+                  <LocationPicker onSaved={(u) => { setUser(u); toast(t('Home area updated')); }} />
+                </>
+              )}
             </div>
           )}
           {tab === 'security' && <SecurityTab />}

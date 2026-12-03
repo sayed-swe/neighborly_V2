@@ -55,8 +55,7 @@
 
 /* Hover washes were dark-on-light */
 [data-theme='dark'] .user-menu-btn:hover,
-[data-theme='dark'] .fb-me:hover,
-[data-theme='dark'] .fb-filters button:hover,
+[data-theme='dark'] .side-sublink:hover,
 [data-theme='dark'] .icon-btn:hover,
 [data-theme='dark'] .top-icon:hover { background: rgb(255 255 255 / 7%); }
 [data-theme='dark'] .btn-ghost:hover { --bg: rgb(255 255 255 / 7%); }
@@ -104,7 +103,7 @@
 
 /* Tinted chips used --green-900 text on --green-100, which is dark-on-dark here */
 [data-theme='dark'] .side-link.is-active,
-[data-theme='dark'] .fb-filters button.is-active,
+[data-theme='dark'] .side-sublink.is-active,
 [data-theme='dark'] .area-pill-r,
 [data-theme='dark'] .onboard-steps .is-done,
 [data-theme='dark'] .picker-privacy,

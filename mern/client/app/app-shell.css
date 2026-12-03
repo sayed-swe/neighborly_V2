@@ -8,6 +8,11 @@
 .side-link:hover { background: var(--paper); color: var(--ink); }
 .side-link.is-active { background: var(--green-100); color: var(--green-900); font-weight: 600; }
 .side-link.is-active svg { color: var(--green); }
+.side-sub { display: grid; gap: 1px; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
+.side-sublink { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: var(--ink-2); font-weight: 500; font-size: 14px; transition: background .15s, color .15s; }
+.side-sublink:hover { background: var(--paper); color: var(--ink); }
+.side-sublink.is-active { background: var(--paper-2); color: var(--green-900); font-weight: 600; }
+.side-sublink.is-active svg { color: var(--green); }
 .side-soon { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--paper-2); padding: 1px 7px; border-radius: 999px; }
 
 .shell-main { min-width: 0; display: flex; flex-direction: column; }
@@ -127,6 +132,8 @@
 .picker-fields .field + .field { margin-top: 0; }
 @media (max-width: 640px) { .picker-fields { grid-template-columns: 1fr; } }
 .picker-privacy { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--green-100); color: var(--green-900); }
+.picker-locked { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--paper); }
+.picker-locked svg { color: var(--green); flex: none; }
 .picker-privacy svg { flex: none; margin-top: 2px; }
 .picker-save { justify-self: start; }
 @media (max-width: 640px) { .picker-save { justify-self: stretch; } }

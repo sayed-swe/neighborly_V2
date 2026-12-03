@@ -11,7 +11,7 @@ import { authenticate, requireVerified, requirePermission } from '../../middlewa
 import { validate } from '../../middleware/validate.js';
 import { postLimiter, commentLimiter, reportLimiter } from '../../middleware/security.js';
 import { errors } from '../../utils/AppError.js';
-import { distanceKm } from '../../utils/geo.js';
+import { COMMUNITY_RADIUS_KM, distanceKm } from '../../utils/geo.js';
 import { can } from '../../config/permissions.js';
 import { audit } from '../audit/audit.service.js';
 import { imageExists, isImageUrl } from '../uploads/storage.js';
@@ -127,6 +127,20 @@ async function loadVisiblePost(req, { allowOwnHidden = true } = {}) {
   return post;
 }
 
+/**
+ * Members interact with posts in their own community: within COMMUNITY_RADIUS_KM of their registered home.
+ * Their own posts, posts by people they follow, and moderators are exempt.
+ */
+async function assertInCommunity(req, post) {
+  if (post.author.equals(req.user._id) || can(req.user.role, 'content:moderate')) return;
+  const home = req.user.location?.approx?.coordinates;
+  if (!home) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
+  const where = post.location?.coordinates;
+  if (!where || distanceKm(home, where) <= COMMUNITY_RADIUS_KM) return; // legacy posts without a location aren't blocked
+  if (await Follow.exists({ follower: req.user._id, following: post.author })) return;
+  throw errors.forbidden(`This post is outside your community (${COMMUNITY_RADIUS_KM} km from your home).`, 'OUTSIDE_COMMUNITY');
+}
+
 const text = clean(z.string().trim().max(2000, 'Keep posts under 2,000 characters').transform((v) => v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')));
 const images = z.array(z.string().refine((u) => isImageUrl(u), 'Invalid image')).max(4, 'Up to 4 photos');
 
@@ -139,6 +153,7 @@ const contact = z.strictObject({
   email: z.union([z.string().trim().toLowerCase().email('Enter a valid email address').max(254), z.literal('')]).optional(),
 }).transform(({ phone: p, email: e }) => ({ ...(p && { phone: p }), ...(e && { email: e }) }));
 const CONTACT_CATEGORIES = ['sale', 'lost-found'];
+const PHONE_REQUIRED = 'Add a phone number so neighbours can reach you, even offline';
 
 const typedFields = {
   contact: contact.optional(),
@@ -172,6 +187,7 @@ const createSchema = z.strictObject({
   if (v.event && v.event.startsAt < new Date(Date.now() - 3600e3)) issue('event', 'The event must start in the future');
   if (v.event?.endsAt && v.event.endsAt <= v.event.startsAt) issue('event', 'The end time must be after the start');
   if (v.contact && Object.keys(v.contact).length && !CONTACT_CATEGORIES.includes(v.category)) issue('contact', 'Contact details are only for Buy & Sell and Lost & Found posts');
+  if (CONTACT_CATEGORIES.includes(v.category) && !v.contact?.phone) ctx.addIssue({ code: 'custom', path: ['contact', 'phone'], message: PHONE_REQUIRED });
 });
 
 /* ------------------------------- feed -------------------------------- */
@@ -207,7 +223,7 @@ postsRouter.get('/', validate({ query: feedQuery }), async (req, res) => {
     filter.author = { $in: ids.filter((id) => !out.some((s) => s.equals(id))) };
   } else {
     filter.author = { $nin: [...hidden, ...(await User.find({ status: 'suspended' }).distinct('_id'))] }; // suspended members' content disappears
-    filter.location = { $geoWithin: { $centerSphere: [approx, req.user.location.radiusKm / 6378.1] } };
+    filter.location = { $geoWithin: { $centerSphere: [approx, COMMUNITY_RADIUS_KM / 6378.1] } };
   }
   if (category) filter.category = category;
   if (kind) filter[category === 'lost-found' ? 'lost.kind' : 'listing.kind'] = kind;
@@ -256,8 +272,8 @@ async function alertNeighboursLostFound(post, authorId) {
   const people = await User.find({
     _id: { $ne: authorId }, status: 'active', emailVerified: true,
     'location.home': { $geoWithin: { $centerSphere: [here, LOST_FOUND_KM / 6378.1] } },
-  }).select('+location.home location.radiusKm').limit(LOST_FOUND_MAX).lean();
-  const ids = people.filter((u) => distanceKm(u.location.home.coordinates, here) <= (u.location.radiusKm ?? LOST_FOUND_KM)).map((u) => u._id);
+  }).select('+location.home').limit(LOST_FOUND_MAX).lean();
+  const ids = people.filter((u) => distanceKm(u.location.home.coordinates, here) <= COMMUNITY_RADIUS_KM).map((u) => u._id);
   if (!ids.length) return 0;
   const verb = post.lost.kind === 'found' ? 'Found nearby' : 'Lost nearby';
   const message = `${verb}: ${clip(post.title, 80)}${post.lost.place ? ` · ${clip(post.lost.place, 60)}` : ''}`;
@@ -298,6 +314,7 @@ postsRouter.patch('/:id', validate({ params: idParams, body: editSchema }), asyn
   if (c !== undefined) {
     if (Object.keys(c).length && !CONTACT_CATEGORIES.includes(post.category)) throw errors.badRequest('Contact details are only for Buy & Sell and Lost & Found posts.', 'VALIDATION_ERROR', { fields: { contact: 'Not for this kind of post' } });
     post.contact = Object.keys(c).length ? c : undefined;
+    if (CONTACT_CATEGORIES.includes(post.category) && !c.phone) throw errors.badRequest(PHONE_REQUIRED, 'VALIDATION_ERROR', { fields: { 'contact.phone': PHONE_REQUIRED } });
   }
   if (!CONTACT_CATEGORIES.includes(post.category)) post.contact = undefined;
   if (!post.text && !post.title && post.images.length === 0) throw errors.badRequest('A post needs text or a photo.', 'VALIDATION_ERROR', { fields: { text: 'Write something' } });
@@ -335,6 +352,7 @@ async function reactionResult(Model, id, viewerId, targetType) {
 
 postsRouter.put('/:id/reaction', validate({ params: idParams, body: reactionBody }), async (req, res) => {
   const post = await loadVisiblePost(req, { allowOwnHidden: false });
+  await assertInCommunity(req, post);
   await setReaction(Post, 'post', post._id, req.user._id, req.body.type);
   notify({ user: post.author, actor: req.user._id, type: 'reaction', ref: post._id, link: `/post/${post._id}`, dedupe: true,
     message: `${req.user.name} reacted to your post “${clip(post.title || post.text || 'photo')}”` });
@@ -351,6 +369,7 @@ postsRouter.post('/:id/share', postLimiter, validate({ params: idParams, body: z
   const { approx, areaName } = req.user.location ?? {};
   if (!approx) throw errors.badRequest('Set your home area before sharing.', 'NO_LOCATION');
   let original = await loadVisiblePost(req, { allowOwnHidden: false });
+  await assertInCommunity(req, original);
   if (original.status !== 'active') throw errors.notFound('Post not found');
   if (original.sharedFrom) { // always point at the root post, like a retweet of a retweet
     original = await Post.findOne({ _id: original.sharedFrom, status: 'active' });
@@ -399,6 +418,7 @@ postsRouter.post('/:id/comments', commentLimiter,
   validate({ params: idParams, body: z.strictObject({ text: clean(z.string().trim().min(1, 'Write a comment').max(1000, 'Keep comments under 1,000 characters')), parent: oid.optional() }) }),
   async (req, res) => {
     const post = await loadVisiblePost(req, { allowOwnHidden: false });
+    await assertInCommunity(req, post);
     let parent = null;
     if (req.body.parent) {
       parent = await Comment.findOne({ _id: req.body.parent, post: post._id });
@@ -446,8 +466,10 @@ export async function removeComment(comment) {
 }
 
 commentsRouter.put('/:id/reaction', validate({ params: idParams, body: reactionBody }), async (req, res) => {
-  const c = await Comment.findById(req.valid.params.id).select('_id');
+  const c = await Comment.findById(req.valid.params.id).select('_id post');
   if (!c) throw errors.notFound('Comment not found');
+  const post = await Post.findById(c.post).select('author location');
+  if (post) await assertInCommunity(req, post);
   await setReaction(Comment, 'comment', c._id, req.user._id, req.body.type);
   res.json(await reactionResult(Comment, c._id, req.user._id, 'comment'));
 });
@@ -510,6 +532,7 @@ const rsvpCounts = async (id, userId) => {
 
 postsRouter.put('/:id/rsvp', validate({ params: idParams, body: z.strictObject({ status: z.enum(RSVP_TYPES) }) }), async (req, res) => {
   const post = await loadEvent(req);
+  await assertInCommunity(req, post);
   const prev = await Rsvp.findOne({ post: post._id, user: req.user._id });
   const { status } = req.body;
   if (prev?.status !== status) {
@@ -527,6 +550,7 @@ postsRouter.put('/:id/rsvp', validate({ params: idParams, body: z.strictObject({
 
 postsRouter.delete('/:id/rsvp', validate({ params: idParams }), async (req, res) => {
   const post = await loadEvent(req);
+  await assertInCommunity(req, post);
   const prev = await Rsvp.findOneAndDelete({ post: post._id, user: req.user._id });
   if (prev) await Post.updateOne({ _id: post._id }, { $inc: { [`event.${prev.status}`]: -1 } });
   res.json(await rsvpCounts(post._id, req.user._id));
@@ -540,6 +564,7 @@ postsRouter.get('/:id/rsvps', validate({ params: idParams }), async (req, res) =
 
 postsRouter.post('/:id/offers', commentLimiter, validate({ params: idParams, body: z.strictObject({ message: clean(z.string().trim().max(500)).optional() }) }), async (req, res) => {
   const post = await loadVisiblePost(req, { allowOwnHidden: false });
+  await assertInCommunity(req, post);
   if (post.category !== 'help') throw errors.badRequest('You can only offer help on help requests.', 'NOT_HELP');
   if (post.author.equals(req.user._id)) throw errors.badRequest('You can’t offer help on your own request.', 'SELF_OFFER');
   if (post.help?.status !== 'open') throw errors.badRequest('This request is already resolved.', 'RESOLVED');

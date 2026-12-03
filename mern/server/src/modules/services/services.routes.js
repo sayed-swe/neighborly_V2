@@ -7,7 +7,7 @@ import { authenticate, requireVerified, requirePermission } from '../../middlewa
 import { validate } from '../../middleware/validate.js';
 import { postLimiter, commentLimiter } from '../../middleware/security.js';
 import { errors } from '../../utils/AppError.js';
-import { distanceKm } from '../../utils/geo.js';
+import { distanceKm, COMMUNITY_RADIUS_KM } from '../../utils/geo.js';
 import { can } from '../../config/permissions.js';
 import { audit } from '../audit/audit.service.js';
 import { notify, clip } from '../notifications/notify.js';
@@ -20,7 +20,7 @@ const idParams = z.strictObject({ id: oid });
 const PROVIDER = 'name avatarUrl role provider.businessName';
 
 /** Providers travel further than residents walk: a service is "in range" a bit beyond the feed radius. */
-const reachKm = (user) => Math.max(5, (user.location?.radiusKm ?? 3) * 2);
+const reachKm = () => COMMUNITY_RADIUS_KM * 2;
 
 /** Reviews only from verified neighbours who live within reach of the service (not the provider). */
 function canReview(s, viewer) {

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { COMMUNITY_RADIUS_KM } from '../../utils/geo.js';
 
 // caretaker and owner are building-staff accounts: they act only on the buildings they are linked to
 export const ROLES = ['resident', 'provider', 'caretaker', 'owner', 'moderator', 'admin'];
@@ -61,7 +62,8 @@ const userSchema = new mongoose.Schema(
       home: { type: pointSchema, select: false }, // exact; never leaves the server
       approx: { type: pointSchema }, // snapped ~500 m grid; safe to show
       areaName: { type: String, trim: true, maxlength: 120 },
-      radiusKm: { type: Number, min: 1, max: 10, default: 3 },
+      radiusKm: { type: Number, min: 1, max: 10, default: COMMUNITY_RADIUS_KM }, // legacy field; the radius is fixed at COMMUNITY_RADIUS_KM
+      changeAllowed: { type: Boolean, default: false }, // an admin let this member move their home once
     },
     onboardingComplete: { type: Boolean, default: false },
 
@@ -100,7 +102,7 @@ const userSchema = new mongoose.Schema(
         delete ret.lockUntil;
         delete ret.tokenVersion;
         delete ret.googleId;
-        if (ret.location) delete ret.location.home;
+        if (ret.location) { delete ret.location.home; ret.location.radiusKm = COMMUNITY_RADIUS_KM; }
         if (ret.residence) delete ret.residence.nidSealed;
         return ret;
       },

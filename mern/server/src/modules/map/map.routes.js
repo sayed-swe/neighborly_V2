@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authenticate, requireVerified } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { errors } from '../../utils/AppError.js';
-import { distanceKm } from '../../utils/geo.js';
+import { distanceKm, COMMUNITY_RADIUS_KM } from '../../utils/geo.js';
 import { User } from '../users/user.model.js';
 import { Post } from '../posts/models.js';
 import { Service } from '../services/models.js';
@@ -21,7 +21,7 @@ r.get('/', validate({ query: z.object({ kinds: z.string().max(100).optional() })
   const here = req.user.location?.approx?.coordinates;
   if (!here) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
   const wanted = new Set((req.valid.query.kinds ?? KINDS.join(',')).split(',').filter((k) => KINDS.includes(k)));
-  const radius = req.user.location.radiusKm;
+  const radius = COMMUNITY_RADIUS_KM;
   const within = { $geoWithin: { $centerSphere: [here, radius / 6378.1] } };
   const suspended = await User.find({ status: 'suspended' }).distinct('_id');
   const postKinds = [...wanted].filter((k) => !['service', 'alert'].includes(k));

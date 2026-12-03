@@ -1,14 +1,14 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ChevronDown, LogOut, MapPin, MessageCircle, Settings, ShieldCheck, Siren, User } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { ChevronDown, Home, LogOut, PenLine, UserCheck, MapPin, MessageCircle, Settings, ShieldCheck, Siren, User } from 'lucide-react';
 import { useActivity } from '@/lib/ActivityProvider';
-import { SEVERITY } from '@/lib/categories';
+import { CATEGORIES, SEVERITY } from '@/lib/categories';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '@/lib/AuthProvider';
 import { can, ROLE_LABELS } from '@/lib/permissions';
-import { NAV } from '@/lib/features';
+import { COMMUNITY_RADIUS_KM, NAV } from '@/lib/features';
 import Logo from './Logo';
 import { Avatar } from './ui';
 import { useT } from '@/lib/i18n';
@@ -22,6 +22,36 @@ function NavLink({ href, label, icon: Icon, soon, active, count, alert }) {
       {soon && <span className="side-soon">{t('Soon')}</span>}
       {count > 0 && <span className={`side-count ${alert ? 'is-alert' : ''}`}>{count > 99 ? '99+' : count}</span>}
     </Link>
+  );
+}
+
+// Feed filters live under "Feed" in the sidebar. Buy & sell, Lost & found and
+// Events are left out: they have their own pages above, which list the same posts.
+const FEED_VIEWS = [
+  { query: '', label: 'Everything nearby', icon: Home },
+  ...['general', 'news', 'help'].map((k) => ({ query: `category=${k}`, label: CATEGORIES[k].label, icon: CATEGORIES[k].icon })),
+  { query: 'mine=1', label: 'Your posts', icon: PenLine },
+  { query: 'following=1', label: 'Following', icon: UserCheck },
+];
+
+function FeedSubnav() {
+  const params = useSearchParams();
+  const t = useT();
+  const following = params.get('following') === '1';
+  const mine = !following && params.get('mine') === '1';
+  const category = params.get('category') ?? '';
+  const current = following ? 'following=1' : mine ? 'mine=1' : category ? `category=${category}` : '';
+  return (
+    <div className="side-sub" role="group" aria-label={t('Feed')}>
+      {FEED_VIEWS.map(({ query, label, icon: Icon }) => {
+        const active = current === query;
+        return (
+          <Link key={label} href={`/feed${query ? `?${query}` : ''}`} scroll={false} className={`side-sublink ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+            <Icon size={16} /><span>{t(label)}</span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -90,7 +120,12 @@ export default function AppShell({ children }) {
       <aside className="side" aria-label={t('Main navigation')}>
         <div className="side-logo"><Logo href="/home" /></div>
         <nav className="side-nav">
-          {NAV.map((item) => <NavLink key={item.href} {...item} active={isActive(item.href)} count={counts[item.href]} alert={item.href === '/alerts'} />)}
+          {NAV.map((item) => (
+            <div key={item.href} className="side-item">
+              <NavLink {...item} active={isActive(item.href)} count={counts[item.href]} alert={item.href === '/alerts'} />
+              {item.href === '/feed' && isActive('/feed') && <Suspense><FeedSubnav /></Suspense>}
+            </div>
+          ))}
         </nav>
         <div className="side-bottom">
           {can(user, 'users:read') && <NavLink href="/admin" label="Admin" icon={ShieldCheck} active={isActive('/admin')} />}
@@ -104,7 +139,7 @@ export default function AppShell({ children }) {
           <Link href="/settings?tab=location" className="area-pill" title={t('Change your home area')}>
             <MapPin size={16} />
             <span className="area-pill-name">{user.location?.areaName ?? t('Set your area')}</span>
-            <span className="area-pill-r">{t('{n} km', { n: user.location?.radiusKm ?? 3 })}</span>
+            <span className="area-pill-r">{t('{n} km', { n: COMMUNITY_RADIUS_KM })}</span>
           </Link>
           <div className="top-actions">
             <Link href="/messages" className="top-icon" aria-label={messages ? t('Messages, {n} unread', { n: messages }) : t('Messages')}>

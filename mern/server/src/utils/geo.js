@@ -3,6 +3,9 @@
  * point snapped to the centre of a ~500 m grid cell. Snapping is deterministic, so
  * repeated requests can't be averaged to recover the true location.
  */
+/** Everyone's community: posts within this distance of their registered home. Fixed, not per user. */
+export const COMMUNITY_RADIUS_KM = 10;
+
 const CELL_DEG = 0.0045; // ≈ 500 m of latitude
 
 export function approximate([lng, lat]) {

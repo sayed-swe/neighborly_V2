@@ -18,7 +18,7 @@ export default function ComingSoon({ params }) {
       <p className="muted">{f.blurb}</p>
       <ul className="soon-ready small">
         <li><Check size={16} /> Your account is verified</li>
-        <li><Check size={16} /> Your home area and radius are set</li>
+        <li><Check size={16} /> Your home area is set</li>
         <li><Check size={16} /> You’ll see this here as soon as it launches</li>
       </ul>
       <Link href="/home" className="btn"><ArrowLeft size={16} /> Back to home</Link>

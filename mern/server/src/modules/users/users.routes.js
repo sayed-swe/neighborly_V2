@@ -8,7 +8,7 @@ import { audit } from '../audit/audit.service.js';
 import { authenticate, requireVerified, requirePermission } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { name } from '../auth/auth.schemas.js';
-import { approximate, point } from '../../utils/geo.js';
+import { approximate, COMMUNITY_RADIUS_KM, point } from '../../utils/geo.js';
 import { errors } from '../../utils/AppError.js';
 import { clearRefreshCookie } from '../auth/token.service.js';
 import { clean } from '../../utils/profanity.js';
@@ -65,16 +65,21 @@ const locationSchema = z.strictObject({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   areaName: z.string().trim().min(2).max(120),
-  radiusKm: z.number().int().min(1).max(10),
+  radiusKm: z.number().optional(), // ignored: the community radius is fixed
 });
 
 r.put('/me/location', validate({ body: locationSchema }), async (req, res) => {
-  const { lat, lng, areaName, radiusKm } = req.body;
+  const { lat, lng, areaName } = req.body;
+  // The community address is permanent: set once, then only after an admin allows a move
+  if (req.user.location?.approx && !req.user.location.changeAllowed) {
+    throw errors.forbidden('Your community address is locked. Ask an admin if you have moved home.', 'HOME_LOCKED');
+  }
   req.user.location = {
     home: point([lng, lat]),
     approx: point(approximate([lng, lat])),
     areaName,
-    radiusKm,
+    radiusKm: COMMUNITY_RADIUS_KM,
+    changeAllowed: false,
   };
   req.user.onboardingComplete = true;
   await req.user.save();
@@ -82,11 +87,6 @@ r.put('/me/location', validate({ body: locationSchema }), async (req, res) => {
   res.json({ user: req.user.toJSON() });
 });
 
-r.patch('/me/radius', validate({ body: z.strictObject({ radiusKm: z.number().int().min(1).max(10) }) }), async (req, res) => {
-  await User.updateOne({ _id: req.user._id }, { 'location.radiusKm': req.body.radiusKm });
-  const user = await User.findById(req.user._id);
-  res.json({ user: user.toJSON() });
-});
 
 /** How many verified neighbours are within the user's radius (counted from exact homes, never exposed). */
 r.get('/me/nearby-count', async (req, res) => {
@@ -96,9 +96,9 @@ r.get('/me/nearby-count', async (req, res) => {
     _id: { $ne: me._id },
     emailVerified: true,
     status: 'active',
-    'location.home': { $geoWithin: { $centerSphere: [me.location.home.coordinates, me.location.radiusKm / 6378.1] } },
+    'location.home': { $geoWithin: { $centerSphere: [me.location.home.coordinates, COMMUNITY_RADIUS_KM / 6378.1] } },
   });
-  res.json({ count, radiusKm: me.location.radiusKm });
+  res.json({ count, radiusKm: COMMUNITY_RADIUS_KM });
 });
 
 /* ---------------- blocking ---------------- */

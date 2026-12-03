@@ -2,11 +2,11 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Home, MapPin, PenLine, Search, ShieldCheck, UserCheck, Users, X } from 'lucide-react';
+import { MapPin, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/categories';
-import { Alert, Avatar, Spinner } from '@/components/ui';
+import { Alert, Spinner } from '@/components/ui';
 import { isNetworkError, offlineFeed, saveOfflineFeed } from '@/lib/offline';
 import { timeAgo } from '@/lib/format';
 import { bnDigits, useLang } from '@/lib/i18n';
@@ -109,24 +109,10 @@ function Feed() {
   }
 
   const activeLabel = t(following ? 'Following' : mine ? 'Your posts' : category ? CATEGORIES[category].label : 'Everything nearby');
-  const filters = [{ key: '', mine: false, label: 'Everything nearby', icon: Home }, ...CATEGORY_KEYS.map((k) => ({ key: k, label: CATEGORIES[k].label, icon: CATEGORIES[k].icon }))];
+  const filters = [{ key: '', label: 'Everything nearby' }, ...CATEGORY_KEYS.map((k) => ({ key: k, label: CATEGORIES[k].label }))];
 
   return (
     <div className="fb">
-      <aside className="fb-left" aria-label={t('Filters')}>
-        <Link href="/settings?tab=profile" className="fb-me">
-          <Avatar user={user} size={40} /><span><strong>{user.name}</strong><span className="tiny muted" style={{ display: 'block' }}>{t('View profile settings')}</span></span>
-        </Link>
-        <nav className="fb-filters">
-          {filters.map(({ key, label, icon: Icon }) => {
-            const active = !mine && !following && category === key;
-            return <button key={label} className={active ? 'is-active' : ''} aria-current={active ? 'true' : undefined} onClick={() => setFilter('category', key)}><span className="fb-ico"><Icon size={18} /></span>{t(label)}</button>;
-          })}
-          <button className={mine ? 'is-active' : ''} aria-current={mine ? 'true' : undefined} onClick={() => { const sp = new URLSearchParams(); sp.set('mine', '1'); router.replace(`/feed?${sp}`, { scroll: false }); }}><span className="fb-ico"><PenLine size={18} /></span>{t('Your posts')}</button>
-          <button className={following ? 'is-active' : ''} aria-current={following ? 'true' : undefined} onClick={() => setFilter('following', '1')}><span className="fb-ico"><UserCheck size={18} /></span>{t('Following')}</button>
-        </nav>
-      </aside>
-
       <section className="fb-center" aria-label={t('Feed')}>
         <div className="fb-chips" role="tablist" aria-label={t('Filter posts')}>
           {filters.map(({ key, label }) => <button key={label} role="tab" aria-selected={!mine && !following && category === key} className={!mine && !following && category === key ? 'is-active' : ''} onClick={() => setFilter('category', key)}>{t(key ? CATEGORIES[key].short : 'All')}</button>)}
@@ -152,7 +138,7 @@ function Feed() {
           <div className="card fb-empty">
             <MapPin size={28} />
             <h2>{t(q ? 'No posts match your search' : following ? 'Nothing from people you follow yet' : mine ? 'You haven’t posted yet' : 'Nothing here yet')}</h2>
-            <p className="muted">{t(q ? 'Try different words or widen your radius in settings.' : following ? 'Follow neighbours from their profile to see their posts here, wherever they are.' : 'Be the first to share something with your neighbours: a notice, a question, something to sell.')}</p>
+            <p className="muted">{t(q ? 'Try different words.' : following ? 'Follow neighbours from their profile to see their posts here, wherever they are.' : 'Be the first to share something with your neighbours: a notice, a question, something to sell.')}</p>
             <button className="btn btn-primary" onClick={() => setComposer({})}>{t('Create a post')}</button>
           </div>
         )}
@@ -170,7 +156,7 @@ function Feed() {
           <h2 className="card-title"><MapPin size={17} /> {user.location.areaName}</h2>
           <p className="small muted" style={{ margin: '6px 0 12px' }}>{t('Showing posts within')} <strong className="text-ink">{t('{n} km', { n: user.location.radiusKm })}</strong> {t('of home.')}</p>
           <div className="stat" style={{ borderRadius: 12 }}><Users size={18} /><span><strong>{nearby == null ? '–' : lang === 'bn' ? bnDigits(nearby) : nearby}</strong> {t(nearby === 1 ? 'verified neighbour in range' : 'verified neighbours in range')}</span></div>
-          <Link href="/settings?tab=location" className="link small" style={{ display: 'inline-block', marginTop: 12 }}>{t('Change area or radius')}</Link>
+          <Link href="/settings?tab=location" className="link small" style={{ display: 'inline-block', marginTop: 12 }}>{t('About your community address')}</Link>
         </section>
         <section className="card card-pad">
           <h2 className="card-title"><ShieldCheck size={17} /> {t('Community guidelines')}</h2>
