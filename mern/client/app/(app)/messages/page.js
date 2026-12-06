@@ -139,7 +139,11 @@ function Thread({ id, onSent }) {
                 {m.image && <MessageImage src={m.image} />}
                 {m.body && <span className="bubble-text">{m.body}</span>}
               </div>
-              {m.id === seenId && <p className="bubble-receipt tiny muted">{m.id === lastMine ? 'Seen' : `Seen ${timeAgo(data.seenAt)}`}</p>}
+              {m.id === lastMine && (
+  <p className="bubble-receipt tiny muted">
+    {m.id === seenId ? 'Seen' : 'Sent ✓'}
+  </p>
+)}
             </div>
           );
         })}
