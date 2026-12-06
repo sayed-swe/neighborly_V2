@@ -288,6 +288,45 @@ async function assertImagesExist(list) {
   }
 }
 
+postsRouter.get('/new-count', async (req, res) => {
+  const approx = req.user.location?.approx?.coordinates;
+  if (!approx) throw errors.badRequest('Set your home area first.', 'NO_LOCATION');
+
+  const viewer = await User.findById(req.user._id).select('feedSeenAt').lean();
+
+  if (!viewer?.feedSeenAt) {
+    const now = new Date();
+    await User.updateOne(
+      { _id: req.user._id, feedSeenAt: { $exists: false } },
+      { $set: { feedSeenAt: now } }
+    );
+    return res.json({ count: 0 });
+  }
+
+  const hidden = await hiddenIds(req.user._id);
+  const suspended = await User.find({ status: 'suspended' }).distinct('_id');
+
+  const count = await Post.countDocuments({
+    status: 'active',
+    author: { $nin: [req.user._id, ...hidden, ...suspended] },
+    location: {
+      $geoWithin: {
+        $centerSphere: [approx, COMMUNITY_RADIUS_KM / 6378.1],
+      },
+    },
+    createdAt: { $gt: viewer.feedSeenAt },
+  });
+
+  res.json({ count });
+});
+
+postsRouter.post('/mark-seen', async (req, res) => {
+  await User.updateOne(
+    { _id: req.user._id },
+    { $set: { feedSeenAt: new Date() } }
+  );
+  res.status(204).end();
+});
 postsRouter.get('/:id', validate({ params: idParams }), async (req, res) => {
   await loadVisiblePost(req);
   const doc = await Post.findById(req.valid.params.id).populate('author', AUTHOR_FIELDS).lean();

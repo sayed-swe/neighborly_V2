@@ -108,10 +108,10 @@ function UserMenu() {
 
 export default function AppShell({ children }) {
   const { user } = useAuth();
-  const { messages, alerts } = useActivity();
+  const { messages, alerts, feedPosts } = useActivity();
   const pathname = usePathname();
   const t = useT();
-  const counts = { '/messages': messages, '/alerts': alerts.length };
+  const counts = { '/feed': feedPosts, '/messages': messages, '/alerts': alerts.length };
   const isActive = (href) => pathname === href || pathname.startsWith(`${href}/`);
   const mobileNav = [NAV[0], NAV[1], NAV[2], NAV[3], NAV[7]];
 
