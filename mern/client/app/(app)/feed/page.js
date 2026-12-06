@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { MapPin, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { api, parseError } from '@/lib/api';
 import { useAuth } from '@/lib/AuthProvider';
+import { useActivity } from '@/lib/ActivityProvider';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/categories';
 import { Alert, Spinner } from '@/components/ui';
 import { isNetworkError, offlineFeed, saveOfflineFeed } from '@/lib/offline';
@@ -25,6 +26,7 @@ function PostSkeleton() {
 
 function Feed() {
   const { user } = useAuth();
+  const { refresh } = useActivity();
   const router = useRouter();
   const params = useSearchParams();
   const { t, lang } = useLang();
@@ -46,6 +48,12 @@ function Feed() {
   const [nearby, setNearby] = useState(null);
   const sentinel = useRef(null);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    api.post('/posts/mark-seen')
+      .then(() => refresh())
+      .catch(() => {});
+  }, [refresh]);
 
   const query = useCallback((before) => ({
     ...(category && { category }), ...(mine && { mine: '1' }), ...(following && { following: '1' }), ...(q.length >= 2 && { q }), ...(before && { before }),

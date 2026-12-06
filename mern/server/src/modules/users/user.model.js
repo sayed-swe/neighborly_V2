@@ -71,6 +71,7 @@ const userSchema = new mongoose.Schema(
     // Incremented to invalidate every outstanding access token immediately
     tokenVersion: { type: Number, default: 0, select: false },
     lastLoginAt: Date,
+    feedSeenAt: Date,
   },
   {
     timestamps: true,
@@ -87,6 +88,7 @@ const userSchema = new mongoose.Schema(
         delete ret.failedLoginCount;
         delete ret.lockUntil;
         delete ret.tokenVersion;
+        delete ret.feedSeenAt;
         delete ret.googleId;
         if (ret.location) { delete ret.location.home; ret.location.radiusKm = COMMUNITY_RADIUS_KM; }
         return ret;
