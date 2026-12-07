@@ -132,3 +132,11 @@
 [data-theme='dark'] .radius-value,
 [data-theme='dark'] .hero-title em { color: #6fbf95; }
 [data-theme='dark'] .date-chip span { background: #a8432c; }
+[data-theme='dark'] .ev-spotlight { background: linear-gradient(135deg, var(--green-100) 0%, var(--surface) 75%); }
+[data-theme='dark'] .ev-spotlight-kicker { color: #6fbf95; }
+[data-theme='dark'] .ev-spot-time { color: #9fd8b8; }
+[data-theme='dark'] .ev-pill-live { color: #9fd8b8; }
+[data-theme='dark'] .ev-pill-today { color: #f6b4ab; }
+[data-theme='dark'] .ev-pill-soon { color: #f0c46a; }
+[data-theme='dark'] .ev-chip-count { background: rgb(255 255 255 / 12%); }
+[data-theme='dark'] .ev-modal-row svg { color: #6fbf95; }
