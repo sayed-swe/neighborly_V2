@@ -152,3 +152,8 @@
 [data-theme='dark'] .al-title-btn:hover { color: #6fbf95; }
 [data-theme='dark'] .al-tpl-btn.is-active,
 [data-theme='dark'] .al-sev-opt.is-selected { color: #e2f5ea; }
+[data-theme='dark'] .group-ava-single,
+[data-theme='dark'] .gc-sel-chip { color: #9fd8b8; }
+[data-theme='dark'] .gc-thread-title:hover,
+[data-theme='dark'] .gc-area-note svg,
+[data-theme='dark'] .conv.is-active .conv-group-pill { color: #6fbf95; }
