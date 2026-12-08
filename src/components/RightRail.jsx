@@ -2,14 +2,25 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAlerts, getEvents } from '../lib/api'
-import { formatDateTime, timeAgo } from '../lib/format'
+import { SEVERITY_PILL } from '../lib/constants'
+import { formatDateTime, labelize, timeAgo } from '../lib/format'
 import { t } from '../lib/i18n'
+
+const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 }
 
 export default function RightRail() {
   const [alerts, setAlerts] = useState(null)
   const [events, setEvents] = useState([])
   useEffect(() => {
-    getAlerts({ status: 'active' }).then((a) => setAlerts(a.slice(0, 3))).catch(() => setAlerts([]))
+    getAlerts({ status: 'active' })
+      .then((a) => {
+        const sorted = [...(a || [])].sort((x, y) => {
+          const r = (SEVERITY_RANK[y.severity] || 0) - (SEVERITY_RANK[x.severity] || 0)
+          return r !== 0 ? r : new Date(y.created_at) - new Date(x.created_at)
+        })
+        setAlerts(sorted.slice(0, 3))
+      })
+      .catch(() => setAlerts([]))
     getEvents({ when: 'upcoming' }).then((e) => setEvents(e.slice(0, 2))).catch(() => {})
   }, [])
 
@@ -18,7 +29,14 @@ export default function RightRail() {
       <div className="side-card">
         <h3>{t('🚨 Emergency Alerts')}</h3>
         {alerts === null ? null : alerts.length === 0 ? <p>{t('No active alerts in your area.')}</p> : alerts.map((a) => (
-          <p key={a.id} style={{ marginBottom: 10 }}><b>{a.title}:</b> {a.message} <span className="small">· {timeAgo(a.created_at)}</span></p>
+          <Link key={a.id} to="/alerts" className={`al2-rail-item ${a.severity}`}>
+            <div className="al2-rail-top">
+              <span className={`pill ${SEVERITY_PILL[a.severity] || 'dark'}`}>{labelize(a.severity)}</span>
+              <span className="small muted">{timeAgo(a.created_at)}</span>
+            </div>
+            <b>{a.title}</b>
+            <p className="small muted">{a.message}</p>
+          </Link>
         ))}
         <Link to="/alerts" className="link small">{t('See all alerts')}</Link>
 
