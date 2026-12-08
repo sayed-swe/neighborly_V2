@@ -55,16 +55,27 @@ function FeedSubnav() {
   );
 }
 
+const ALERT_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+
 function AlertBanner() {
   const { alerts } = useActivity();
   const pathname = usePathname();
   const t = useT();
   if (!alerts.length || pathname === '/alerts' || pathname === '/messages') return null; // messages needs the full height
-  const a = alerts[0];
+  const a = [...alerts].sort((x, y) => (ALERT_RANK[y.severity] || 0) - (ALERT_RANK[x.severity] || 0))[0] || alerts[0];
+  const isUrgent = a.severity === 'critical' || a.severity === 'high';
   return (
     <Link href="/alerts" className={`alert-banner sev-${a.severity}`}>
-      <Siren size={20} />
-      <span><strong>{t('{level} alert: {title}', { level: t(SEVERITY[a.severity]?.[1] ?? ''), title: a.title })}</strong><span className="small"> · {a.place || a.areaName}{alerts.length > 1 ? ` · ${t('+{n} more', { n: alerts.length - 1 })}` : ''}</span></span>
+      <Siren size={20} className={isUrgent ? 'al-banner-icon' : ''} />
+      <span>
+        <strong>{t('{level} alert: {title}', { level: t(SEVERITY[a.severity]?.[1] ?? ''), title: a.title })}</strong>
+        <span className="small">
+          {' · '}
+          {a.place || a.areaName}
+          {a.distanceKm != null ? ` (${a.distanceKm} km)` : ''}
+          {alerts.length > 1 ? ` · ${t('+{n} more', { n: alerts.length - 1 })}` : ''}
+        </span>
+      </span>
       <span className="alert-banner-cta">{t('Details')}</span>
     </Link>
   );

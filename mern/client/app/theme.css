@@ -140,3 +140,15 @@
 [data-theme='dark'] .ev-pill-soon { color: #f0c46a; }
 [data-theme='dark'] .ev-chip-count { background: rgb(255 255 255 / 12%); }
 [data-theme='dark'] .ev-modal-row svg { color: #6fbf95; }
+[data-theme='dark'] .al-spotlight { background: linear-gradient(135deg, var(--brick-100) 0%, var(--surface) 75%); border-color: #5d362a; }
+[data-theme='dark'] .al-spotlight.sev-critical { background: linear-gradient(135deg, var(--danger-100) 0%, var(--surface) 75%); border-color: #6b322b; }
+[data-theme='dark'] .al-spotlight.sev-medium { background: linear-gradient(135deg, var(--sun-100) 0%, var(--surface) 75%); border-color: #5c4a22; }
+[data-theme='dark'] .al-spotlight.sev-low { background: linear-gradient(135deg, var(--sky-100) 0%, var(--surface) 75%); border-color: #2f4866; }
+[data-theme='dark'] .al-spotlight.sev-medium .al-spotlight-kicker { color: #f0c46a; }
+[data-theme='dark'] .al-spotlight.sev-low .al-spotlight-kicker { color: #a9c7ec; }
+[data-theme='dark'] .al-chip-count { background: rgb(255 255 255 / 12%); }
+[data-theme='dark'] .al-pill-live { color: #9fd8b8; }
+[data-theme='dark'] .al-detail-row svg,
+[data-theme='dark'] .al-title-btn:hover { color: #6fbf95; }
+[data-theme='dark'] .al-tpl-btn.is-active,
+[data-theme='dark'] .al-sev-opt.is-selected { color: #e2f5ea; }
