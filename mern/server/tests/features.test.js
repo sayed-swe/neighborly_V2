@@ -267,6 +267,62 @@ describe('messages', () => {
     await request(app).post(`/api/conversations/${c.id}/messages`).set(auth(a)).send({ body: 'Hi!' }).expect(201);
     expect(await view(b)).toBe(false);
   });
+
+  it('creates area group chats, enforces 10 km neighbourhood scope, and delivers group messages', async () => {
+    const a = await member('ga@example.com', { name: 'Amina' });
+    const b = await member('gb@example.com', { name: 'Bashir' });
+    const c = await member('gc@example.com', { name: 'Champa' });
+    const far = await member('gfar@example.com', { name: 'Farid', where: FAR });
+
+    // Only nearby neighbours appear in /conversations/neighbors
+    const nb = (await request(app).get('/api/conversations/neighbors').set(auth(a)).expect(200)).body;
+    const nbIds = nb.neighbors.map((u) => u.id);
+    expect(nbIds).toContain(b.user.id);
+    expect(nbIds).toContain(c.user.id);
+    expect(nbIds).not.toContain(far.user.id);
+    expect(nbIds).not.toContain(a.user.id);
+
+    // Rejects adding someone outside the 10 km area
+    const outRes = await request(app).post('/api/conversations/groups').set(auth(a)).send({
+      name: 'Far Group',
+      memberIds: [b.user.id, far.user.id],
+    });
+    expect(outRes.status).toBe(403);
+    expect(outRes.body.error.code).toBe('OUT_OF_AREA');
+
+    // Creates group with area neighbours
+    const grp = (await request(app).post('/api/conversations/groups').set(auth(a)).send({
+      name: 'Block A Safety',
+      memberIds: [b.user.id],
+    }).expect(201)).body;
+    expect(grp.isGroup).toBe(true);
+    expect(grp.name).toBe('Block A Safety');
+    expect(grp.memberCount).toBe(2);
+
+    // Group appears immediately in members' conversation list
+    const listB = (await request(app).get('/api/conversations').set(auth(b)).expect(200)).body.conversations;
+    expect(listB.some((x) => x.id === grp.id && x.isGroup && x.name === 'Block A Safety')).toBe(true);
+
+    // Add another area neighbour, rename, send message, read, and leave
+    await request(app).post(`/api/conversations/${grp.id}/members`).set(auth(a)).send({ memberIds: [c.user.id] }).expect(200);
+    await request(app).patch(`/api/conversations/${grp.id}`).set(auth(b)).send({ name: 'Block A Watch' }).expect(200);
+
+    await request(app).post(`/api/conversations/${grp.id}/messages`).set(auth(a)).send({ body: 'Meeting at 7pm!' }).expect(201);
+    expect((await request(app).get('/api/conversations/unread-count').set(auth(b))).body.count).toBe(1);
+    expect((await request(app).get('/api/conversations/unread-count').set(auth(c))).body.count).toBe(1);
+
+    const threadC = (await request(app).get(`/api/conversations/${grp.id}/messages`).set(auth(c)).expect(200)).body;
+    expect(threadC.name).toBe('Block A Watch');
+    expect(threadC.members).toHaveLength(3);
+    expect(threadC.messages[0]).toMatchObject({ body: 'Meeting at 7pm!', mine: false });
+    expect(threadC.messages[0].sender.name).toBe(a.user.name);
+
+    await request(app).post(`/api/conversations/${grp.id}/read`).set(auth(c)).expect(204);
+    expect((await request(app).get('/api/conversations/unread-count').set(auth(c))).body.count).toBe(0);
+
+    await request(app).post(`/api/conversations/${grp.id}/leave`).set(auth(c)).expect(200);
+    expect((await request(app).get(`/api/conversations/${grp.id}/messages`).set(auth(c))).status).toBe(404);
+  });
 });
 
 describe('emergency alerts & notifications', () => {
